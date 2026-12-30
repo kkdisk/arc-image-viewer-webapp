@@ -5,6 +5,7 @@ import { defineConfig } from 'vite';
 
 export default defineConfig(() => {
   return {
+    base: './',
     plugins: [react(), tailwindcss()],
     // 啟動時預先打包核心依賴；排除 7z-wasm 以保留其動態 WASM 載入路徑。
     optimizeDeps: {

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { ArchiveImageEntry } from '../../types/archive';
 import {
   clusterByPHash,
+  clusterByPHashAsync,
   computePHashFromGray,
   hammingDistance,
   pickExcludedIds,
@@ -79,5 +80,23 @@ describe('duplicateFinder 查重與聚類演算法', () => {
 
     expect(Array.from(pickExcludedIds(groups, 'keep-largest'))).toEqual(['small']);
     expect(Array.from(pickExcludedIds(groups, 'keep-first'))).toEqual(['large']);
+  });
+
+  it('clusterByPHashAsync 與同步版結果一致並支援 AbortSignal 取消', async () => {
+    const items = [
+      { entry: makeImg('a', 100, 0), hash: new Uint8Array([0, 0, 0, 0, 0, 0, 0, 0]) },
+      { entry: makeImg('b', 200, 1), hash: new Uint8Array([0, 0, 0, 0, 0, 0, 0, 0b00000001]) },
+      { entry: makeImg('c', 300, 2), hash: new Uint8Array([0xff, 0xff, 0, 0, 0, 0, 0, 0]) },
+    ];
+    const syncRes = clusterByPHash(items, 4);
+    const asyncRes = await clusterByPHashAsync(items, 4);
+    expect(asyncRes.map((g) => g.items.map((i) => i.id))).toEqual(
+      syncRes.map((g) => g.items.map((i) => i.id))
+    );
+
+    const controller = new AbortController();
+    controller.abort();
+    const cancelled = await clusterByPHashAsync(items, 4, controller.signal);
+    expect(cancelled).toEqual([]);
   });
 });

@@ -1,4 +1,5 @@
 import { normalizeQuality, type ExportFormat } from './imageExport';
+import { LONG_TASK_BUDGET_MS, yieldToMain } from './scheduler';
 
 export interface CurvePoint {
   input: number;
@@ -352,7 +353,7 @@ export function buildCurveLut(
   points: CurvePoint[],
   interpolation: CurveInterpolation
 ): Uint8Array {
-  const sorted = [...points].sort((a, b) => a.input - b.input);
+  const sorted = points.toSorted((a, b) => a.input - b.input);
   if (sorted.length < 2) {
     const lut = new Uint8Array(256);
     for (let i = 0; i < 256; i++) lut[i] = i;
@@ -717,6 +718,190 @@ export function applyDarkroomToRgba(
   return out;
 }
 
+async function applyClarityInPlaceAsync(
+  data: Uint8ClampedArray,
+  width: number,
+  height: number
+): Promise<void> {
+  if (width < 3 || height < 3) return;
+  const src = new Uint8ClampedArray(data);
+  const stride = width * 4;
+  let deadline = performance.now() + LONG_TASK_BUDGET_MS;
+
+  for (let y = 1; y < height - 1; y++) {
+    for (let x = 1; x < width - 1; x++) {
+      const idx = y * stride + x * 4;
+      const a = src[idx + 3];
+      if (a === 0) continue;
+
+      let sumR = 0;
+      let sumG = 0;
+      let sumB = 0;
+      let sumW = 0;
+
+      for (let ky = -1; ky <= 1; ky++) {
+        for (let kx = -1; kx <= 1; kx++) {
+          const nIdx = (y + ky) * stride + (x + kx) * 4;
+          const na = src[nIdx + 3];
+          if (na === 0) continue;
+          const w = na / 255;
+          sumR += src[nIdx] * w;
+          sumG += src[nIdx + 1] * w;
+          sumB += src[nIdx + 2] * w;
+          sumW += w;
+        }
+      }
+
+      if (sumW <= 0) continue;
+      const blurR = sumR / sumW;
+      const blurG = sumG / sumW;
+      const blurB = sumB / sumW;
+
+      data[idx] = clampByte(src[idx] + (src[idx] - blurR) * CLARITY_AMOUNT);
+      data[idx + 1] = clampByte(src[idx + 1] + (src[idx + 1] - blurG) * CLARITY_AMOUNT);
+      data[idx + 2] = clampByte(src[idx + 2] + (src[idx + 2] - blurB) * CLARITY_AMOUNT);
+    }
+
+    if (performance.now() >= deadline) {
+      await yieldToMain();
+      deadline = performance.now() + LONG_TASK_BUDGET_MS;
+    }
+  }
+}
+
+/**
+ * 非同步版暗房像素管線：依 50ms 預算定期交還主執行緒以避免阻塞使用者互動（INP），
+ * 輸出結果與同步版 `applyDarkroomToRgba` 逐位元組完全一致。
+ */
+export async function applyDarkroomToRgbaAsync(
+  rgba: Uint8ClampedArray,
+  width: number,
+  height: number,
+  state: DarkroomState
+): Promise<Uint8ClampedArray> {
+  const out = new Uint8ClampedArray(rgba);
+  if (isColorIdentity(state)) return out;
+
+  if (state.quickFix.clarity) {
+    await applyClarityInPlaceAsync(out, width, height);
+  }
+
+  const useAutoContrast = state.quickFix.autoEnhance || state.quickFix.autoContrast;
+  const useAutoWb = state.quickFix.autoEnhance || state.quickFix.autoWhiteBalance;
+  const autoContrastLut = useAutoContrast ? buildAutoContrastLut(out) : null;
+  const midtoneLut = state.quickFix.autoEnhance ? buildLinearCurveLut(MIDTONE_ENHANCE_CURVE) : null;
+  const [awbR, awbG, awbB] = useAutoWb ? computeAutoWhiteBalanceGains(out) : [1, 1, 1];
+
+  const activeStyle =
+    state.style && state.style.strength > 0
+      ? STYLE_PRESETS.find((p) => p.id === state.style!.id) ?? null
+      : null;
+  const styleFactor = activeStyle ? Math.max(0, Math.min(1, state.style!.strength / 100)) : 0;
+  const styleLuts = activeStyle
+    ? activeStyle.curves.map((curve) => buildLinearCurveLut(curve))
+    : null;
+
+  const [wbR, wbG, wbB] = getWhiteBalanceMultipliers(state.temperature, state.tint);
+
+  const brightness = state.brightness;
+  const contrast = state.contrast;
+  const saturation =
+    state.saturation * (state.quickFix.autoEnhance ? AUTO_ENHANCE_SATURATION : 1);
+
+  const lutR0 = buildCurveLut(state.curves.red, state.curves.interpolation);
+  const lutG0 = buildCurveLut(state.curves.green, state.curves.interpolation);
+  const lutB0 = buildCurveLut(state.curves.blue, state.curves.interpolation);
+  const lutRgb = buildCurveLut(state.curves.rgb, state.curves.interpolation);
+  const finalLutR = new Uint8Array(256);
+  const finalLutG = new Uint8Array(256);
+  const finalLutB = new Uint8Array(256);
+  for (let i = 0; i < 256; i++) {
+    finalLutR[i] = lutRgb[lutR0[i]];
+    finalLutG[i] = lutRgb[lutG0[i]];
+    finalLutB[i] = lutRgb[lutB0[i]];
+  }
+
+  let deadline = performance.now() + LONG_TASK_BUDGET_MS;
+  const chunkPixels = 16384; // 每 16,384 像素檢查一次時間預算
+  const totalBytes = out.length;
+
+  for (let i = 0; i < totalBytes; i += 4) {
+    let r = out[i];
+    let g = out[i + 1];
+    let b = out[i + 2];
+
+    if (autoContrastLut) {
+      r = autoContrastLut[r];
+      g = autoContrastLut[g];
+      b = autoContrastLut[b];
+    }
+    if (midtoneLut) {
+      r = midtoneLut[r];
+      g = midtoneLut[g];
+      b = midtoneLut[b];
+    }
+    if (useAutoWb) {
+      r = clampByte(r * awbR);
+      g = clampByte(g * awbG);
+      b = clampByte(b * awbB);
+    }
+
+    if (activeStyle && styleLuts && styleFactor > 0) {
+      let sr = styleLuts[0][clampByte(r)];
+      let sg = styleLuts[1][clampByte(g)];
+      let sb = styleLuts[2][clampByte(b)];
+
+      const luma = 0.2126 * sr + 0.7152 * sg + 0.0722 * sb;
+      sr = luma + (sr - luma) * activeStyle.saturation;
+      sg = luma + (sg - luma) * activeStyle.saturation;
+      sb = luma + (sb - luma) * activeStyle.saturation;
+
+      const t = Math.max(0, Math.min(1, luma / 255));
+      const shadowW = 1 - t;
+      sr += activeStyle.shadowTint[0] * shadowW + activeStyle.highlightTint[0] * t;
+      sg += activeStyle.shadowTint[1] * shadowW + activeStyle.highlightTint[1] * t;
+      sb += activeStyle.shadowTint[2] * shadowW + activeStyle.highlightTint[2] * t;
+
+      r = r + (sr - r) * styleFactor;
+      g = g + (sg - g) * styleFactor;
+      b = b + (sb - b) * styleFactor;
+    }
+
+    if (state.temperature !== 0 || state.tint !== 0) {
+      r *= wbR;
+      g *= wbG;
+      b *= wbB;
+    }
+    if (brightness !== 1) {
+      r *= brightness;
+      g *= brightness;
+      b *= brightness;
+    }
+    if (contrast !== 1) {
+      r = (r - 128) * contrast + 128;
+      g = (g - 128) * contrast + 128;
+      b = (b - 128) * contrast + 128;
+    }
+    if (saturation !== 1) {
+      const luma = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      r = luma + (r - luma) * saturation;
+      g = luma + (g - luma) * saturation;
+      b = luma + (b - luma) * saturation;
+    }
+
+    out[i] = finalLutR[clampByte(r)];
+    out[i + 1] = finalLutG[clampByte(g)];
+    out[i + 2] = finalLutB[clampByte(b)];
+
+    if ((i & ((chunkPixels << 2) - 1)) === 0 && i > 0 && performance.now() >= deadline) {
+      await yieldToMain();
+      deadline = performance.now() + LONG_TASK_BUDGET_MS;
+    }
+  }
+
+  return out;
+}
+
 // ---------------------------------------------------------------------------
 // JSON 調色預設集（完全相容 Rust 版 Schema v1）
 // ---------------------------------------------------------------------------
@@ -946,7 +1131,7 @@ export async function renderDarkroomBlob(
 
     if (!isColorIdentity(state)) {
       const imageData = ctx.getImageData(0, 0, outW, outH);
-      const adjusted = applyDarkroomToRgba(imageData.data, outW, outH, state);
+      const adjusted = await applyDarkroomToRgbaAsync(imageData.data, outW, outH, state);
       imageData.data.set(adjusted);
       ctx.putImageData(imageData, 0, 0);
     }

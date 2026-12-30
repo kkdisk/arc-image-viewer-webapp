@@ -134,9 +134,15 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
   return (
     <aside className="flex h-full w-[268px] shrink-0 flex-col overflow-y-auto border-l border-[#E2E2DC] bg-[#F7F7F4] p-4 dark:border-[#22222A] dark:bg-[#111115]">
       {/* Info / Darkroom Tabs */}
-      <div className="mb-3 grid grid-cols-2 gap-1 rounded-md bg-[#ECECE8] p-0.5 dark:bg-[#18181F]">
+      <div
+        role="tablist"
+        aria-label="右側面板檢視分頁"
+        className="mb-3 grid grid-cols-2 gap-1 rounded-md bg-[#ECECE8] p-0.5 dark:bg-[#18181F]"
+      >
         <button
           type="button"
+          role="tab"
+          aria-selected={activeTab === 'info'}
           onClick={() => onChangeTab('info')}
           className={`rounded py-1 text-xs transition-colors cursor-pointer ${
             activeTab === 'info'
@@ -148,6 +154,8 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
         </button>
         <button
           type="button"
+          role="tab"
+          aria-selected={activeTab === 'darkroom'}
           onClick={() => onChangeTab('darkroom')}
           className={`inline-flex items-center justify-center gap-1.5 rounded py-1 text-xs transition-colors cursor-pointer ${
             activeTab === 'darkroom'
@@ -157,7 +165,10 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
         >
           暗房調色
           {hasDarkroomEdits && (
-            <span className="inline-block h-1.5 w-1.5 rounded-full bg-[#E5A93B]" />
+            <span
+              className="inline-block h-1.5 w-1.5 rounded-full bg-[#E5A93B]"
+              aria-hidden="true"
+            />
           )}
         </button>
       </div>
@@ -208,7 +219,12 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
 
         <div className="overflow-hidden rounded-lg border border-[#E2E2DC] bg-[#ECECE8] p-2 dark:border-[#22222A] dark:bg-[#0B0B0E]">
           {histogram ? (
-            <svg viewBox="0 0 220 72" className="h-[72px] w-full" aria-label="RGB 色彩直方圖">
+            <svg
+              role="img"
+              viewBox="0 0 220 72"
+              className="h-[72px] w-full"
+              aria-label="RGB 色彩直方圖"
+            >
               <path d={buildHistogramPath(histogram.r, 220, 72)} fill="rgba(239, 68, 68, 0.34)" />
               <path d={buildHistogramPath(histogram.g, 220, 72)} fill="rgba(34, 197, 94, 0.30)" />
               <path d={buildHistogramPath(histogram.b, 220, 72)} fill="rgba(59, 130, 246, 0.34)" />

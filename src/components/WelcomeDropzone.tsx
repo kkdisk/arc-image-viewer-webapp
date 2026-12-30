@@ -99,28 +99,24 @@ export const WelcomeDropzone: React.FC<WelcomeDropzoneProps> = ({
 
           {/* Right Interactive Drop Frame & Sample Mosaic */}
           <div className="lg:col-span-6">
-            <div
+            <button
+              type="button"
               onClick={onOpenArchivePicker}
-              role="button"
-              tabIndex={0}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault();
-                  onOpenArchivePicker();
-                }
-              }}
-              className={`group relative flex h-full min-h-[340px] flex-col justify-between overflow-hidden rounded-xl border p-6 transition-all duration-200 cursor-pointer ${
+              className={`group relative flex h-full min-h-[340px] w-full flex-col justify-between overflow-hidden rounded-xl border p-6 text-left transition-all duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E5A93B] cursor-pointer ${
                 isDragging
                   ? 'border-[#E5A93B] bg-[#E5A93B]/10 ring-2 ring-[#E5A93B]/40'
                   : 'border-[#E2E2DC] bg-white hover:border-[#C8C8C0] dark:border-[#24242C] dark:bg-[#131317] dark:hover:border-[#3A3A46]'
               }`}
             >
               {/* Curated 3-Image Preview Strip */}
-              <div className="grid grid-cols-12 gap-3">
+              <div className="grid w-full grid-cols-12 gap-3">
                 <div className="col-span-7 aspect-[16/10] overflow-hidden rounded-lg bg-[#1C1C22]">
                   <img
                     src={SAMPLE_PREVIEW_THUMBS[0]}
                     alt="京都禪庭木造涼亭範例預覽"
+                    width={800}
+                    height={500}
+                    fetchPriority="high"
                     referrerPolicy="no-referrer"
                     className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
                   />
@@ -130,6 +126,8 @@ export const WelcomeDropzone: React.FC<WelcomeDropzoneProps> = ({
                     <img
                       src={SAMPLE_PREVIEW_THUMBS[1]}
                       alt="祇園雨夜石板巷範例預覽"
+                      width={400}
+                      height={250}
                       referrerPolicy="no-referrer"
                       className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
                     />
@@ -138,6 +136,8 @@ export const WelcomeDropzone: React.FC<WelcomeDropzoneProps> = ({
                     <img
                       src={SAMPLE_PREVIEW_THUMBS[4]}
                       alt="手作黑陶茶具組範例預覽"
+                      width={400}
+                      height={250}
                       referrerPolicy="no-referrer"
                       className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
                     />
@@ -146,10 +146,10 @@ export const WelcomeDropzone: React.FC<WelcomeDropzoneProps> = ({
               </div>
 
               {/* Drop Affordance Footer */}
-              <div className="mt-6 flex items-center justify-between gap-4 border-t border-[#E4E4E7] pt-5 dark:border-[#24242C]">
+              <div className="mt-6 flex w-full items-center justify-between gap-4 border-t border-[#E4E4E7] pt-5 dark:border-[#24242C]">
                 <div className="flex items-center gap-3.5">
                   <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#F4F4F5] text-[#18181B] dark:bg-[#1E1E25] dark:text-[#E5A93B]">
-                    <Upload className="h-5 w-5" />
+                    <Upload className="h-5 w-5" aria-hidden="true" />
                   </div>
                   <div>
                     <p className="text-sm font-medium text-[#18181B] dark:text-[#F4F4F6]">
@@ -164,7 +164,7 @@ export const WelcomeDropzone: React.FC<WelcomeDropzoneProps> = ({
                   100% 本地讀取
                 </span>
               </div>
-            </div>
+            </button>
           </div>
         </div>
 

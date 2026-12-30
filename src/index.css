@@ -6,6 +6,19 @@
     --font-display: 'Outfit', 'Noto Sans TC', system-ui, -apple-system, sans-serif;
     --font-sans: 'Plus Jakarta Sans', 'Noto Sans TC', system-ui, -apple-system, sans-serif;
     --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+    /* 原生表單控制項與捲軸主題（確保滑塊與背景達 WCAG 1.4.11 >= 3:1 對比） */
+    color-scheme: light;
+    accent-color: #B87A14;
+    --scrollbar-thumb: #767682;
+    --scrollbar-track: transparent;
+  }
+
+  :root.dark {
+    color-scheme: dark;
+    accent-color: #E5A93B;
+    --scrollbar-thumb: #8A8A98;
+    --scrollbar-track: transparent;
   }
 
   body {
@@ -21,25 +34,60 @@
     font-family: var(--font-mono);
     font-variant-numeric: tabular-nums;
   }
+
+  /* 標準捲軸樣式 */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+  }
 }
 
-/* Subtle studio scrollbars */
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+/* 舊版 WebKit/Blink 捲軸備援（僅在不支援標準 scrollbar-color 時套用） */
+@supports not (scrollbar-color: auto) {
+  * {
+    scrollbar-width: auto;
+  }
+
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: var(--scrollbar-track);
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: var(--scrollbar-thumb);
+    border-radius: 3px;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: #A1A1AA;
+  }
 }
 
-::-webkit-scrollbar-track {
-  background: transparent;
+/* 原生 Modal <dialog> 防止滾動穿透至背後頁面 */
+dialog:modal {
+  overscroll-behavior: contain;
 }
 
-::-webkit-scrollbar-thumb {
-  background: rgba(128, 128, 140, 0.25);
-  border-radius: 3px;
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
 }
 
-::-webkit-scrollbar-thumb:hover {
-  background: rgba(128, 128, 140, 0.45);
+/* 輔助技術專用視覺隱藏工具類（焦點進入時可顯現） */
+.visually-hidden:where(:not(:focus-within, :active)) {
+  position: absolute !important;
+  clip-path: inset(50%) !important;
+  overflow: hidden !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  white-space: nowrap !important;
 }
 
 /* Transparency checkerboard for PNG/WEBP/SVG inspection */

@@ -32,3 +32,9 @@
 - [x] 實作 `src/components/CurveEditor.tsx` 與 `src/components/DarkroomPanel.tsx`
 - [x] 整合至 `InspectorPanel`、`SingleViewer`、`ExportModal`、`App.tsx`、`Modals.tsx`、`README.md`
 - [x] 新增 `duplicateFinder.test.ts` 與 `darkroom.test.ts` 並通過 `npm run check`
+
+## Modern Web Guidance 現代化與無障礙強化
+- [x] 第 1 批：`color-scheme`、標準 `scrollbar-color`/`scrollbar-width`、IME 安全 `Enter`、`ES2023` + `.toSorted()`、動態 `document.title`
+- [x] 第 2 批：新增 `NativeDialog.tsx` 升級 4 個彈窗、無障礙 Live Region Toast、補齊 `<search>` / ARIA 語意與修復 `GridGallery` 巢狀按鈕
+- [x] 第 3 批：新增 `scheduler.ts`，實作 `applyDarkroomToRgbaAsync` 與 `clusterByPHashAsync` 長任務切分
+- [x] 補齊 `scheduler`、`darkroom` async 與 `duplicateFinder` async 測試並通過 `npm run check` 與 `legacy-scan`

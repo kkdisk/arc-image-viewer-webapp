@@ -70,3 +70,9 @@
    - 整合至 [InspectorPanel.tsx](../src/components/InspectorPanel.tsx)（「資訊／暗房調色」雙分頁）、[SingleViewer.tsx](../src/components/SingleViewer.tsx)（防閃爍預覽與按住對照原圖）、[ExportModal.tsx](../src/components/ExportModal.tsx)（套用調色與裁切全解析度輸出）與 [App.tsx](../src/App.tsx)（debounce 預覽、ObjectURL 釋放、`Ctrl+Z` / `Ctrl+Y` 復原重做）。
 3. **測試補充**
    - 新增 `src/utils/__tests__/duplicateFinder.test.ts` 與 `src/utils/__tests__/darkroom.test.ts`。
+
+## 六、Modern Web Guidance 現代化與無障礙強化
+
+1. **第 1 批（快速修補）**：`index.html` 加入 `<meta name="color-scheme">`，`src/index.css` 補齊 `color-scheme`、`accent-color`、標準 `scrollbar-width`/`scrollbar-color`（含 `@supports not` 舊版備援）、`dialog:modal` 滾動隔離與 `.visually-hidden`；`SingleViewer` 縮放輸入框補上 IME 安全 `Enter` 判斷；`tsconfig.json` 升級至 `ES2023` 並改用 `.toSorted()`；動態更新 `document.title`。
+2. **第 2 批（無障礙與原生疊層）**：新增 [src/components/NativeDialog.tsx](../src/components/NativeDialog.tsx)（原生 `<dialog>` + `showModal()` + `closedby` 與 pointerdown/up 備援），全面升級 `PasswordModal`、`ShortcutsModal`、`ExportModal`、`DuplicateFinderModal`；Toast 改用 `role="region"` + `role="status"`/`role="alert"` 並提供手動關閉與懸停/聚焦暫停；補齊 `<search>`、`aria-label`、`aria-pressed`、`aria-expanded`、`role="tablist"`、`role="img"`，修復 `GridGallery` 巢狀互動元素並優化 `WelcomeDropzone` 主預覽圖 LCP 屬性。
+3. **第 3 批（INP 長任務切分）**：新增 [src/utils/scheduler.ts](../src/utils/scheduler.ts)（`scheduler.yield()` + `setTimeout` 降級），於 `darkroom.ts` 與 `duplicateFinder.ts` 新增依 50ms 預算讓出主執行緒的非同步版本並補齊一致性測試。

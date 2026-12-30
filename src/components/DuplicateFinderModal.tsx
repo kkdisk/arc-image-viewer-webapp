@@ -18,6 +18,7 @@ import {
   type DuplicateMode,
 } from '../utils/duplicateFinder';
 import type { ArchiveImageCache } from '../utils/thumbnailEngine';
+import { NativeDialog } from './NativeDialog';
 
 interface DuplicateFinderModalProps {
   archive: LoadedArchive;
@@ -83,19 +84,10 @@ export const DuplicateFinderModal: React.FC<DuplicateFinderModalProps> = ({
   const abortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !isExporting) {
-        e.preventDefault();
-        abortRef.current?.abort();
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
     return () => {
-      window.removeEventListener('keydown', onKeyDown);
       abortRef.current?.abort();
     };
-  }, [isExporting, onClose]);
+  }, []);
 
   const savedBytes = useMemo(() => {
     let total = 0;
@@ -179,35 +171,28 @@ export const DuplicateFinderModal: React.FC<DuplicateFinderModalProps> = ({
     progress.total > 0 ? Math.min(100, Math.round((progress.done / progress.total) * 100)) : 0;
 
   return (
-    <div
-      onClick={() => {
-        if (!isExporting) {
-          abortRef.current?.abort();
-          onClose();
-        }
+    <NativeDialog
+      labelledBy="dup-modal-title"
+      dismissible={!isExporting}
+      onClose={() => {
+        abortRef.current?.abort();
+        onClose();
       }}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-xs"
     >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="dup-modal-title"
-        onClick={(e) => e.stopPropagation()}
-        className="flex max-h-[86vh] w-full max-w-2xl flex-col overflow-hidden rounded-xl border border-[#E2E2DC] bg-white shadow-2xl dark:border-[#262630] dark:bg-[#141419]"
-      >
+      <div className="flex max-h-[86vh] w-[min(42rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-xl border border-[#E2E2DC] bg-white shadow-2xl dark:border-[#262630] dark:bg-[#141419]">
         {/* Header */}
         <div className="flex items-start justify-between gap-3 border-b border-[#E2E2DC] px-5 py-4 dark:border-[#22222A]">
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#E5A93B]/15 text-[#B87A14] dark:text-[#E5A93B]">
-              <CopyCheck className="h-4 w-4" />
+              <CopyCheck className="h-4 w-4" aria-hidden="true" />
             </div>
             <div className="min-w-0">
-              <h2
+              <h1
                 id="dup-modal-title"
                 className="font-display text-base font-semibold text-[#141417] dark:text-[#F4F4F6]"
               >
                 壓縮檔重複／相似圖片檢查
-              </h2>
+              </h1>
               <p className="truncate text-xs text-[#71717A] dark:text-[#8E8E98]">
                 {archive.name}（共 {archive.images.length} 張）
               </p>
@@ -460,12 +445,12 @@ export const DuplicateFinderModal: React.FC<DuplicateFinderModalProps> = ({
               onClick={() => void handleExportDedup()}
               className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#141417] px-4 font-medium text-white hover:bg-[#27272A] disabled:opacity-50 dark:bg-[#E5A93B] dark:text-[#0B0B0D] dark:hover:bg-[#F0BA54] cursor-pointer"
             >
-              <Archive className="h-3.5 w-3.5" />
+              <Archive className="h-3.5 w-3.5" aria-hidden="true" />
               {isExporting ? '正在打包…' : `匯出去重 ZIP（保留 ${keptCount} 張）`}
             </button>
           </div>
         )}
       </div>
-    </div>
+    </NativeDialog>
   );
 };

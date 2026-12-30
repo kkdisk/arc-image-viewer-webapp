@@ -11,6 +11,7 @@ import {
   renderExportBlob,
   type ExportFormat,
 } from '../utils/imageExport';
+import { NativeDialog } from './NativeDialog';
 
 interface ExportModalProps {
   entry: ArchiveImageEntry;
@@ -84,17 +85,6 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     };
   }, [entry, origW, origH]);
 
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !isExporting) {
-        e.preventDefault();
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isExporting, onClose]);
-
   const handleDimensionChange = (axis: 'width' | 'height', valueStr: string) => {
     const val = parseInt(valueStr, 10);
     if (!Number.isFinite(val)) return;
@@ -157,27 +147,20 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   };
 
   return (
-    <div
-      onClick={() => {
-        if (!isExporting) onClose();
-      }}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-xs"
+    <NativeDialog
+      labelledBy="export-modal-title"
+      dismissible={!isExporting}
+      onClose={onClose}
     >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="export-modal-title"
-        onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md rounded-xl border border-[#E2E2DC] bg-white p-6 shadow-2xl dark:border-[#262630] dark:bg-[#141419]"
-      >
+      <div className="w-[min(28rem,calc(100vw-2rem))] max-h-[calc(100vh-3rem)] overflow-y-auto rounded-xl border border-[#E2E2DC] bg-white p-6 shadow-2xl dark:border-[#262630] dark:bg-[#141419]">
         <div className="flex items-start justify-between gap-3 border-b border-[#E2E2DC] pb-3 dark:border-[#22222A]">
           <div className="min-w-0">
-            <h2
+            <h1
               id="export-modal-title"
               className="font-display text-base font-semibold text-[#141417] dark:text-[#F4F4F6]"
             >
               匯出副本
-            </h2>
+            </h1>
             <p className="mt-0.5 truncate text-xs text-[#71717A] dark:text-[#8E8E98]" title={entry.name}>
               {entry.name}
             </p>
@@ -354,12 +337,12 @@ export const ExportModal: React.FC<ExportModalProps> = ({
               disabled={isExporting || width <= 0 || height <= 0}
               className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#141417] px-4 text-xs font-medium text-white hover:bg-[#27272A] disabled:opacity-50 dark:bg-[#E5A93B] dark:text-[#0B0B0D] dark:hover:bg-[#F0BA54] cursor-pointer"
             >
-              <Download className="h-3.5 w-3.5" />
+              <Download className="h-3.5 w-3.5" aria-hidden="true" />
               {isExporting ? '正在匯出…' : '下載副本'}
             </button>
           </div>
         </form>
       </div>
-    </div>
+    </NativeDialog>
   );
 };

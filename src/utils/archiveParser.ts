@@ -223,24 +223,23 @@ export function buildFolderTree(images: ArchiveImageEntry[]): FolderTreeNode {
 }
 
 export function sortImages(images: ArchiveImageEntry[], sortKey: SortKey): ArchiveImageEntry[] {
-  const copy = [...images];
   switch (sortKey) {
     case 'name-asc':
-      return copy.sort((a, b) => naturalCollator.compare(a.path, b.path));
+      return images.toSorted((a, b) => naturalCollator.compare(a.path, b.path));
     case 'name-desc':
-      return copy.sort((a, b) => naturalCollator.compare(b.path, a.path));
+      return images.toSorted((a, b) => naturalCollator.compare(b.path, a.path));
     case 'archive-order':
-      return copy.sort((a, b) => a.archiveOrder - b.archiveOrder);
+      return images.toSorted((a, b) => a.archiveOrder - b.archiveOrder);
     case 'size-desc':
-      return copy.sort((a, b) => b.uncompressedSize - a.uncompressedSize);
+      return images.toSorted((a, b) => b.uncompressedSize - a.uncompressedSize);
     case 'size-asc':
-      return copy.sort((a, b) => a.uncompressedSize - b.uncompressedSize);
+      return images.toSorted((a, b) => a.uncompressedSize - b.uncompressedSize);
     case 'type':
-      return copy.sort(
+      return images.toSorted(
         (a, b) => a.ext.localeCompare(b.ext) || naturalCollator.compare(a.path, b.path)
       );
     default:
-      return copy;
+      return [...images];
   }
 }
 

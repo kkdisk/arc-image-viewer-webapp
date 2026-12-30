@@ -1,6 +1,7 @@
 import JSZip from 'jszip';
 import type { ArchiveImageEntry, LoadedArchive } from '../types/archive';
 import { triggerDownload } from './archiveParser';
+import { LONG_TASK_BUDGET_MS, yieldToMain } from './scheduler';
 
 export type DuplicateMode = 'exact' | 'similar';
 export type KeepStrategy = 'keep-largest' | 'keep-first';
@@ -255,6 +256,60 @@ export function clusterByPHash(
 }
 
 /**
+ * 非同步版 pHash 聚類分群：在 O(N²) 比對迴圈中依 50ms 預算交還主執行緒，並支援 AbortSignal 合作式取消。
+ */
+export async function clusterByPHashAsync(
+  entries: Array<{ entry: ArchiveImageEntry; hash: Uint8Array }>,
+  threshold: number,
+  signal?: AbortSignal
+): Promise<DuplicateGroup[]> {
+  const n = entries.length;
+  if (n < 2) return [];
+
+  const uf = new UnionFind(n);
+  let deadline = performance.now() + LONG_TASK_BUDGET_MS;
+
+  for (let i = 0; i < n; i++) {
+    if (signal?.aborted) return [];
+    for (let j = i + 1; j < n; j++) {
+      const dist = hammingDistance(entries[i].hash, entries[j].hash);
+      if (dist <= threshold) {
+        uf.union(i, j, dist);
+      }
+    }
+    if (performance.now() >= deadline) {
+      await yieldToMain();
+      deadline = performance.now() + LONG_TASK_BUDGET_MS;
+    }
+  }
+
+  if (signal?.aborted) return [];
+
+  const bucketMap = new Map<number, ArchiveImageEntry[]>();
+  for (let i = 0; i < n; i++) {
+    const root = uf.find(i);
+    let list = bucketMap.get(root);
+    if (!list) {
+      list = [];
+      bucketMap.set(root, list);
+    }
+    list.push(entries[i].entry);
+  }
+
+  const groups: DuplicateGroup[] = [];
+  let gIdx = 0;
+  for (const [root, items] of bucketMap.entries()) {
+    if (items.length < 2) continue;
+    groups.push({
+      id: `dup-group-${gIdx++}`,
+      items,
+      maxDistance: uf.getMaxDistance(root),
+    });
+  }
+  return groups;
+}
+
+/**
  * 依指定保留策略計算應排除的圖片 ID 集合。
  */
 export function pickExcludedIds(
@@ -452,7 +507,7 @@ export async function scanArchiveDuplicates(
   await Promise.all(workers);
   if (signal?.aborted) return [];
 
-  return clusterByPHash(results, Math.max(0, Math.min(64, threshold)));
+  return clusterByPHashAsync(results, Math.max(0, Math.min(64, threshold)), signal);
 }
 
 /**

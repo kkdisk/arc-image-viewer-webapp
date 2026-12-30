@@ -583,9 +583,10 @@ export const SingleViewer: React.FC<SingleViewerProps> = ({
             type="button"
             onClick={() => zoomBy(0.8)}
             title="縮小 (-)"
+            aria-label="縮小影像"
             className="flex h-8 w-8 items-center justify-center rounded-md text-[#52525B] transition-colors hover:bg-[#F4F4F5] hover:text-[#18181B] dark:text-[#A1A1AA] dark:hover:bg-[#22222A] dark:hover:text-[#F4F4F6] cursor-pointer"
           >
-            <ZoomOut className="h-4 w-4" />
+            <ZoomOut className="h-4 w-4" aria-hidden="true" />
           </button>
 
           {isEditingZoom ? (
@@ -599,6 +600,10 @@ export const SingleViewer: React.FC<SingleViewerProps> = ({
               onKeyDown={(e) => {
                 if (e.key === 'Enter') {
                   e.preventDefault();
+                  // 避免中文／日文輸入法選字組字時誤觸送出
+                  if (e.nativeEvent.isComposing || e.keyCode === 229) {
+                    return;
+                  }
                   commitZoomInput();
                 } else if (e.key === 'Escape') {
                   e.preventDefault();
@@ -626,9 +631,10 @@ export const SingleViewer: React.FC<SingleViewerProps> = ({
             type="button"
             onClick={() => zoomBy(1.25)}
             title="放大 (+)"
+            aria-label="放大影像"
             className="flex h-8 w-8 items-center justify-center rounded-md text-[#52525B] transition-colors hover:bg-[#F4F4F5] hover:text-[#18181B] dark:text-[#A1A1AA] dark:hover:bg-[#22222A] dark:hover:text-[#F4F4F6] cursor-pointer"
           >
-            <ZoomIn className="h-4 w-4" />
+            <ZoomIn className="h-4 w-4" aria-hidden="true" />
           </button>
 
           <button
@@ -651,59 +657,68 @@ export const SingleViewer: React.FC<SingleViewerProps> = ({
             type="button"
             onClick={() => setRotation((r) => (r - 90) % 360)}
             title="逆時針旋轉 90°"
+            aria-label="逆時針旋轉 90 度"
             className="flex h-8 w-8 items-center justify-center rounded-md text-[#52525B] transition-colors hover:bg-[#F4F4F5] hover:text-[#18181B] dark:text-[#A1A1AA] dark:hover:bg-[#22222A] dark:hover:text-[#F4F4F6] cursor-pointer"
           >
-            <RotateCcw className="h-4 w-4" />
+            <RotateCcw className="h-4 w-4" aria-hidden="true" />
           </button>
           <button
             type="button"
             onClick={() => setRotation((r) => (r + 90) % 360)}
             title="順時針旋轉 90° (R)"
+            aria-label="順時針旋轉 90 度"
             className="flex h-8 w-8 items-center justify-center rounded-md text-[#52525B] transition-colors hover:bg-[#F4F4F5] hover:text-[#18181B] dark:text-[#A1A1AA] dark:hover:bg-[#22222A] dark:hover:text-[#F4F4F6] cursor-pointer"
           >
-            <RotateCw className="h-4 w-4" />
+            <RotateCw className="h-4 w-4" aria-hidden="true" />
           </button>
           <button
             type="button"
             onClick={() => setFlipH((v) => !v)}
             title="水平翻轉"
+            aria-label="水平翻轉"
+            aria-pressed={flipH}
             className={`hidden h-8 w-8 items-center justify-center rounded-md transition-colors md:flex cursor-pointer ${
               flipH
                 ? 'bg-[#E5A93B]/20 text-[#B87A14] dark:text-[#E5A93B]'
                 : 'text-[#52525B] hover:bg-[#F4F4F5] dark:text-[#A1A1AA] dark:hover:bg-[#22222A]'
             }`}
           >
-            <FlipHorizontal2 className="h-4 w-4" />
+            <FlipHorizontal2 className="h-4 w-4" aria-hidden="true" />
           </button>
           <button
             type="button"
             onClick={() => setFlipV((v) => !v)}
             title="垂直翻轉"
+            aria-label="垂直翻轉"
+            aria-pressed={flipV}
             className={`hidden h-8 w-8 items-center justify-center rounded-md transition-colors md:flex cursor-pointer ${
               flipV
                 ? 'bg-[#E5A93B]/20 text-[#B87A14] dark:text-[#E5A93B]'
                 : 'text-[#52525B] hover:bg-[#F4F4F5] dark:text-[#A1A1AA] dark:hover:bg-[#22222A]'
             }`}
           >
-            <FlipVertical2 className="h-4 w-4" />
+            <FlipVertical2 className="h-4 w-4" aria-hidden="true" />
           </button>
           <button
             type="button"
             onClick={() => setShowChecker((v) => !v)}
             title="透明格紋背景"
+            aria-label="切換透明格紋背景"
+            aria-pressed={showChecker}
             className={`hidden h-8 w-8 items-center justify-center rounded-md transition-colors lg:flex cursor-pointer ${
               showChecker
                 ? 'bg-[#E5A93B]/20 text-[#B87A14] dark:text-[#E5A93B]'
                 : 'text-[#52525B] hover:bg-[#F4F4F5] dark:text-[#A1A1AA] dark:hover:bg-[#22222A]'
             }`}
           >
-            <Grid className="h-4 w-4" />
+            <Grid className="h-4 w-4" aria-hidden="true" />
           </button>
 
           <button
             type="button"
             onClick={() => onChangeSamplingMode(nextSamplingMode(samplingMode))}
             title="切換縮放取樣模式（平滑 / 像素 / 銳利）"
+            aria-label={`縮放取樣模式：${ZOOM_SAMPLING_LABELS[samplingMode]}，點擊切換`}
             className={`hidden h-8 items-center rounded-md px-2 text-xs transition-colors lg:inline-flex whitespace-nowrap shrink-0 cursor-pointer ${
               samplingMode !== 'smooth'
                 ? 'bg-[#E5A93B]/20 font-medium text-[#9A630C] dark:text-[#F0BA54]'
@@ -717,13 +732,15 @@ export const SingleViewer: React.FC<SingleViewerProps> = ({
             type="button"
             onClick={() => setMagnifierEnabled((v) => !v)}
             title="切換局部放大鏡 (M 開關 / Shift+M 切換倍率)"
+            aria-label="切換局部放大鏡"
+            aria-pressed={magnifierEnabled}
             className={`hidden h-8 items-center gap-1 rounded-md px-2 text-xs transition-colors md:inline-flex whitespace-nowrap shrink-0 cursor-pointer ${
               magnifierEnabled
                 ? 'bg-[#E5A93B]/20 font-medium text-[#9A630C] dark:text-[#F0BA54]'
                 : 'text-[#52525B] hover:bg-[#F4F4F5] dark:text-[#A1A1AA] dark:hover:bg-[#22222A]'
             }`}
           >
-            <SearchCode className="h-3.5 w-3.5" />
+            <SearchCode className="h-3.5 w-3.5" aria-hidden="true" />
             {magnifierEnabled ? `${magnifierZoom}×` : ''}
           </button>
         </div>
@@ -734,31 +751,35 @@ export const SingleViewer: React.FC<SingleViewerProps> = ({
             type="button"
             onClick={onToggleStar}
             title="加入精選收藏 (S)"
+            aria-label={isStarred ? '取消精選收藏' : '加入精選收藏'}
+            aria-pressed={isStarred}
             className={`flex h-8 w-8 items-center justify-center rounded-md transition-colors cursor-pointer ${
               isStarred
                 ? 'text-[#D97706] dark:text-[#E5A93B]'
                 : 'text-[#71717A] hover:bg-[#F4F4F5] hover:text-[#18181B] dark:text-[#8E8E98] dark:hover:bg-[#22222A] dark:hover:text-[#F4F4F6]'
             }`}
           >
-            <Star className={`h-4 w-4 ${isStarred ? 'fill-current' : ''}`} />
+            <Star className={`h-4 w-4 ${isStarred ? 'fill-current' : ''}`} aria-hidden="true" />
           </button>
 
           <button
             type="button"
             onClick={onOpenExport}
             title="匯出副本（轉檔／品質／縮放）"
+            aria-label="匯出副本（轉檔、品質與縮放）"
             className="hidden h-8 w-8 items-center justify-center rounded-md text-[#71717A] transition-colors hover:bg-[#F4F4F5] hover:text-[#18181B] dark:text-[#8E8E98] dark:hover:bg-[#22222A] dark:hover:text-[#F4F4F6] sm:flex cursor-pointer"
           >
-            <FileOutput className="h-4 w-4" />
+            <FileOutput className="h-4 w-4" aria-hidden="true" />
           </button>
 
           <button
             type="button"
             onClick={onDownloadCurrent}
             title="提取下載此原圖"
+            aria-label="提取下載此原圖"
             className="flex h-8 w-8 items-center justify-center rounded-md text-[#71717A] transition-colors hover:bg-[#F4F4F5] hover:text-[#18181B] dark:text-[#8E8E98] dark:hover:bg-[#22222A] dark:hover:text-[#F4F4F6] cursor-pointer"
           >
-            <Download className="h-4 w-4" />
+            <Download className="h-4 w-4" aria-hidden="true" />
           </button>
 
           <button

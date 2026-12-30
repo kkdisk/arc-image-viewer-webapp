@@ -119,18 +119,20 @@ export const DarkroomPanel: React.FC<DarkroomPanelProps> = ({
             disabled={!canUndo}
             onClick={onUndo}
             title="復原 (Ctrl+Z)"
+            aria-label="復原暗房調整"
             className="flex h-7 w-7 items-center justify-center rounded border border-[#DCDCD5] text-[#52525B] hover:bg-[#ECECE8] disabled:opacity-35 dark:border-[#2A2A34] dark:text-[#A1A1AA] dark:hover:bg-[#1F1F28] cursor-pointer"
           >
-            <Undo2 className="h-3.5 w-3.5" />
+            <Undo2 className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
           <button
             type="button"
             disabled={!canRedo}
             onClick={onRedo}
             title="重做 (Ctrl+Y)"
+            aria-label="重做暗房調整"
             className="flex h-7 w-7 items-center justify-center rounded border border-[#DCDCD5] text-[#52525B] hover:bg-[#ECECE8] disabled:opacity-35 dark:border-[#2A2A34] dark:text-[#A1A1AA] dark:hover:bg-[#1F1F28] cursor-pointer"
           >
-            <Redo2 className="h-3.5 w-3.5" />
+            <Redo2 className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
         </div>
 
@@ -155,6 +157,7 @@ export const DarkroomPanel: React.FC<DarkroomPanelProps> = ({
               <button
                 key={item.key}
                 type="button"
+                aria-pressed={active}
                 onClick={() =>
                   onCommit({
                     ...state,
@@ -191,6 +194,7 @@ export const DarkroomPanel: React.FC<DarkroomPanelProps> = ({
               <button
                 key={preset.id}
                 type="button"
+                aria-pressed={active}
                 onClick={() =>
                   onCommit({
                     ...state,
@@ -324,6 +328,7 @@ export const DarkroomPanel: React.FC<DarkroomPanelProps> = ({
       <div className="border-t border-[#E2E2DC] pt-3 dark:border-[#22222A]">
         <button
           type="button"
+          aria-expanded={curveExpanded}
           onClick={() => setCurveExpanded((v) => !v)}
           className="flex w-full items-center justify-between text-[11px] font-medium text-[#71717A] hover:text-[#141417] dark:text-[#8E8E98] dark:hover:text-white cursor-pointer"
         >
@@ -355,6 +360,7 @@ export const DarkroomPanel: React.FC<DarkroomPanelProps> = ({
             <button
               key={preset.id}
               type="button"
+              aria-pressed={state.cropPreset === preset.id}
               onClick={() => handleCropPreset(preset.id)}
               className={`h-7 rounded border text-[11px] font-mono transition-colors cursor-pointer ${
                 state.cropPreset === preset.id

@@ -167,6 +167,7 @@ export default function App() {
   const [isLoadingSample, setIsLoadingSample] = useState<boolean>(false);
   const [isExportingZip, setIsExportingZip] = useState<boolean>(false);
   const [toast, setToast] = useState<{ message: string; isError?: boolean } | null>(null);
+  const [toastPaused, setToastPaused] = useState<boolean>(false);
 
   const [passwordPrompt, setPasswordPrompt] = useState<{
     file: File;
@@ -207,18 +208,27 @@ export default function App() {
 
   const showToast = useCallback((message: string, isError = false) => {
     setToast({ message, isError });
+    setToastPaused(false);
   }, []);
 
+  // 一般通知 3.2 秒自動關閉（滑鼠懸停或焦點進入時暫停）；錯誤通知維持顯示直到手動關閉
   useEffect(() => {
-    if (!toast) return;
+    if (!toast || toast.isError || toastPaused) return;
     const id = window.setTimeout(() => setToast(null), 3200);
     return () => window.clearTimeout(id);
-  }, [toast]);
+  }, [toast, toastPaused]);
 
   const activeArchive = useMemo(
     () => archives.find((a) => a.id === activeArchiveId) ?? null,
     [archives, activeArchiveId]
   );
+
+  // 動態更新 SPA 頁面標題以符合無障礙 2.4.2
+  useEffect(() => {
+    document.title = activeArchive
+      ? `${activeArchive.name} — 映匣 ArcView`
+      : '映匣 ArcView — 壓縮檔直覽看圖軟體';
+  }, [activeArchive?.name]);
 
   const activeId = activeArchive?.id ?? null;
   const activeImages = activeArchive?.images ?? null;
@@ -1221,18 +1231,21 @@ export default function App() {
               type="button"
               onClick={() => setShowSidebar((s) => !s)}
               title="開關左側縮圖側邊欄 ([)"
-              className={`flex h-8 w-8 items-center justify-center rounded-md transition-colors cursor-pointer ${
+              aria-label="開關左側縮圖側邊欄"
+              aria-pressed={showSidebar}
+              className={`flex h-8 w-8 items-center justify-center rounded-md transition-colors focus-visible:outline-2 focus-visible:outline-[#E5A93B] cursor-pointer ${
                 showSidebar
                   ? 'bg-[#141417]/8 text-[#141417] dark:bg-white/10 dark:text-white'
                   : 'text-[#71717A] hover:bg-[#ECECE8] dark:text-[#8E8E98] dark:hover:bg-[#1F1F28]'
               }`}
             >
-              <PanelLeft className="h-4 w-4" />
+              <PanelLeft className="h-4 w-4" aria-hidden="true" />
             </button>
 
             <div className="flex items-center gap-0.5 rounded-md bg-[#E8E8E2] p-0.5 dark:bg-[#1D1D25]">
               <button
                 type="button"
+                aria-pressed={viewMode === 'single'}
                 onClick={() => setViewMode('single')}
                 className={`inline-flex h-7 items-center gap-1.5 rounded px-2.5 text-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   viewMode === 'single'
@@ -1240,11 +1253,12 @@ export default function App() {
                     : 'text-[#52525B] hover:text-[#141417] dark:text-[#9898A3] dark:hover:text-[#F4F4F6]'
                 }`}
               >
-                <Square className="h-3.5 w-3.5" />
+                <Square className="h-3.5 w-3.5" aria-hidden="true" />
                 單頁
               </button>
               <button
                 type="button"
+                aria-pressed={viewMode === 'spread'}
                 onClick={() => setViewMode('spread')}
                 className={`inline-flex h-7 items-center gap-1.5 rounded px-2.5 text-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   viewMode === 'spread'
@@ -1252,11 +1266,12 @@ export default function App() {
                     : 'text-[#52525B] hover:text-[#141417] dark:text-[#9898A3] dark:hover:text-[#F4F4F6]'
                 }`}
               >
-                <BookOpen className="h-3.5 w-3.5" />
+                <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
                 雙頁漫畫
               </button>
               <button
                 type="button"
+                aria-pressed={viewMode === 'compare'}
                 onClick={() => setViewMode('compare')}
                 className={`inline-flex h-7 items-center gap-1.5 rounded px-2.5 text-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   viewMode === 'compare'
@@ -1264,11 +1279,12 @@ export default function App() {
                     : 'text-[#52525B] hover:text-[#141417] dark:text-[#9898A3] dark:hover:text-[#F4F4F6]'
                 }`}
               >
-                <Columns2 className="h-3.5 w-3.5" />
+                <Columns2 className="h-3.5 w-3.5" aria-hidden="true" />
                 雙圖比對
               </button>
               <button
                 type="button"
+                aria-pressed={viewMode === 'grid'}
                 onClick={() => setViewMode('grid')}
                 className={`inline-flex h-7 items-center gap-1.5 rounded px-2.5 text-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   viewMode === 'grid'
@@ -1276,7 +1292,7 @@ export default function App() {
                     : 'text-[#52525B] hover:text-[#141417] dark:text-[#9898A3] dark:hover:text-[#F4F4F6]'
                 }`}
               >
-                <LayoutGrid className="h-3.5 w-3.5" />
+                <LayoutGrid className="h-3.5 w-3.5" aria-hidden="true" />
                 網格總覽
               </button>
             </div>
@@ -1287,6 +1303,7 @@ export default function App() {
                   <button
                     key={d}
                     type="button"
+                    aria-pressed={prefs.gridDensity === d}
                     onClick={() => setPrefs((p) => ({ ...p, gridDensity: d }))}
                     className={`rounded px-2 py-1 text-xs transition-colors whitespace-nowrap cursor-pointer ${
                       prefs.gridDensity === d
@@ -1303,16 +1320,20 @@ export default function App() {
 
           {/* Center/Right: Search, Starred Filter, Sort & Inspector Toggle */}
           <div className="flex items-center gap-2">
-            <div className="relative hidden sm:block">
-              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#71717A]" />
+            <search className="relative hidden sm:block">
+              <Search
+                className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#71717A]"
+                aria-hidden="true"
+              />
               <input
                 type="search"
+                aria-label="搜尋檔名或路徑"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="搜尋檔名或路徑…"
-                className="h-8 w-44 rounded-md border border-[#DCDCD5] bg-white pl-8 pr-2.5 text-xs text-[#18181B] placeholder:text-[#A1A1AA] focus:border-[#E5A93B] focus:outline-none dark:border-[#262632] dark:bg-[#191920] dark:text-[#EDEDEF] lg:w-56"
+                className="h-8 w-44 rounded-md border border-[#DCDCD5] bg-white pl-8 pr-2.5 text-xs text-[#18181B] placeholder:text-[#A1A1AA] focus:border-[#E5A93B] focus-visible:outline-2 focus-visible:outline-[#E5A93B] dark:border-[#262632] dark:bg-[#191920] dark:text-[#EDEDEF] lg:w-56"
               />
-            </div>
+            </search>
 
             <button
               type="button"
@@ -1320,12 +1341,13 @@ export default function App() {
               title="掃描壓縮檔內重複或相似圖片"
               className="hidden h-8 items-center gap-1.5 rounded-md border border-[#DCDCD5] bg-white px-2.5 text-xs text-[#52525B] transition-colors hover:text-[#141417] dark:border-[#262632] dark:bg-[#191920] dark:text-[#A1A1AA] dark:hover:text-white whitespace-nowrap shrink-0 lg:inline-flex cursor-pointer"
             >
-              <CopyCheck className="h-3.5 w-3.5" />
+              <CopyCheck className="h-3.5 w-3.5" aria-hidden="true" />
               查重
             </button>
 
             <button
               type="button"
+              aria-pressed={onlyStarred}
               onClick={() => setOnlyStarred((v) => !v)}
               className={`inline-flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 onlyStarred
@@ -1333,7 +1355,7 @@ export default function App() {
                   : 'border-[#DCDCD5] bg-white text-[#52525B] hover:text-[#141417] dark:border-[#262632] dark:bg-[#191920] dark:text-[#A1A1AA] dark:hover:text-white'
               }`}
             >
-              <Star className={`h-3.5 w-3.5 ${onlyStarred ? 'fill-current' : ''}`} />
+              <Star className={`h-3.5 w-3.5 ${onlyStarred ? 'fill-current' : ''}`} aria-hidden="true" />
               精選
               {activeArchive.starredIds.length > 0 && (
                 <span className="font-mono">({activeArchive.starredIds.length})</span>
@@ -1344,6 +1366,7 @@ export default function App() {
             <div className="relative hidden md:block">
               <button
                 type="button"
+                aria-expanded={showDatePopover}
                 onClick={() => setShowDatePopover((v) => !v)}
                 className={`inline-flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   dateFilter
@@ -1351,7 +1374,7 @@ export default function App() {
                     : 'border-[#DCDCD5] bg-white text-[#52525B] hover:text-[#141417] dark:border-[#262632] dark:bg-[#191920] dark:text-[#A1A1AA] dark:hover:text-white'
                 }`}
               >
-                <Calendar className="h-3.5 w-3.5" />
+                <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
                 {dateFilter === 'no-date'
                   ? '無日期'
                   : dateFilter
@@ -1499,22 +1522,25 @@ export default function App() {
               type="button"
               onClick={() => setShowShortcuts(true)}
               title="快捷鍵 (?)"
-              className="hidden h-8 w-8 items-center justify-center rounded-md text-[#71717A] transition-colors hover:bg-[#ECECE8] hover:text-[#141417] dark:text-[#8E8E98] dark:hover:bg-[#1F1F28] dark:hover:text-white lg:flex cursor-pointer"
+              aria-label="顯示鍵盤快捷鍵說明"
+              className="hidden h-8 w-8 items-center justify-center rounded-md text-[#71717A] transition-colors hover:bg-[#ECECE8] hover:text-[#141417] dark:text-[#8E8E98] dark:hover:bg-[#1F1F28] dark:hover:text-white focus-visible:outline-2 focus-visible:outline-[#E5A93B] lg:flex cursor-pointer"
             >
-              <Keyboard className="h-4 w-4" />
+              <Keyboard className="h-4 w-4" aria-hidden="true" />
             </button>
 
             <button
               type="button"
               onClick={() => setShowInspector((s) => !s)}
               title="開關右側資訊面板 (I)"
-              className={`flex h-8 w-8 items-center justify-center rounded-md transition-colors cursor-pointer ${
+              aria-label="開關右側資訊面板"
+              aria-pressed={showInspector}
+              className={`flex h-8 w-8 items-center justify-center rounded-md transition-colors focus-visible:outline-2 focus-visible:outline-[#E5A93B] cursor-pointer ${
                 showInspector
                   ? 'bg-[#141417]/8 text-[#141417] dark:bg-white/10 dark:text-white'
                   : 'text-[#71717A] hover:bg-[#ECECE8] dark:text-[#8E8E98] dark:hover:bg-[#1F1F28]'
               }`}
             >
-              <Info className="h-4 w-4" />
+              <Info className="h-4 w-4" aria-hidden="true" />
             </button>
           </div>
         </div>
@@ -1792,20 +1818,38 @@ export default function App() {
       {/* Keyboard Shortcuts Modal */}
       {showShortcuts && <ShortcutsModal onClose={() => setShowShortcuts(false)} />}
 
-      {/* Subtle Floating Toast */}
-      {toast && (
-        <div className="pointer-events-none fixed bottom-16 left-1/2 z-50 -translate-x-1/2">
+      {/* Accessible Live-Region Toast Notification Container */}
+      <div
+        role="region"
+        aria-label="系統通知"
+        className="pointer-events-none fixed bottom-16 left-1/2 z-50 -translate-x-1/2"
+      >
+        {toast && (
           <div
-            className={`rounded-lg border px-4 py-2 text-xs font-medium shadow-xl backdrop-blur-md ${
+            role={toast.isError ? 'alert' : 'status'}
+            aria-live={toast.isError ? 'assertive' : 'polite'}
+            onMouseEnter={() => setToastPaused(true)}
+            onMouseLeave={() => setToastPaused(false)}
+            onFocus={() => setToastPaused(true)}
+            onBlur={() => setToastPaused(false)}
+            className={`pointer-events-auto flex max-w-[min(90vw,30rem)] items-center gap-2.5 rounded-lg border px-4 py-2 text-xs font-medium shadow-xl backdrop-blur-md ${
               toast.isError
-                ? 'border-red-500/30 bg-red-950/90 text-red-100'
-                : 'border-white/15 bg-[#16161C]/92 text-[#F4F4F6]'
+                ? 'border-red-500/40 bg-red-950/95 text-red-100'
+                : 'border-white/15 bg-[#16161C]/95 text-[#F4F4F6]'
             }`}
           >
-            {toast.message}
+            <span>{toast.message}</span>
+            <button
+              type="button"
+              onClick={() => setToast(null)}
+              aria-label="關閉通知"
+              className="flex h-5 w-5 shrink-0 items-center justify-center rounded hover:bg-white/15 focus-visible:outline-2 focus-visible:outline-[#E5A93B] cursor-pointer"
+            >
+              <X className="h-3 w-3" aria-hidden="true" />
+            </button>
           </div>
-        </div>
-      )}
+        )}
+      </div>
     </div>
   );
 }

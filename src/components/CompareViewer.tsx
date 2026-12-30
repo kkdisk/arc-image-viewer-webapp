@@ -370,25 +370,27 @@ export const CompareViewer: React.FC<CompareViewerProps> = ({
             <button
               type="button"
               onClick={() => setLayout('side-by-side')}
+              aria-pressed={layout === 'side-by-side'}
               className={`inline-flex h-6 items-center gap-1 rounded px-2 text-[11px] transition-colors cursor-pointer ${
                 layout === 'side-by-side'
                   ? 'bg-white font-medium text-[#141417] shadow-xs dark:bg-[#2B2B36] dark:text-white'
                   : 'text-[#52525B] dark:text-[#9898A3]'
               }`}
             >
-              <Columns2 className="h-3 w-3" />
+              <Columns2 className="h-3 w-3" aria-hidden="true" />
               並排
             </button>
             <button
               type="button"
               onClick={() => setLayout('split')}
+              aria-pressed={layout === 'split'}
               className={`inline-flex h-6 items-center gap-1 rounded px-2 text-[11px] transition-colors cursor-pointer ${
                 layout === 'split'
                   ? 'bg-white font-medium text-[#141417] shadow-xs dark:bg-[#2B2B36] dark:text-white'
                   : 'text-[#52525B] dark:text-[#9898A3]'
               }`}
             >
-              <SlidersHorizontal className="h-3 w-3" />
+              <SlidersHorizontal className="h-3 w-3" aria-hidden="true" />
               捲簾
             </button>
           </div>
@@ -398,6 +400,7 @@ export const CompareViewer: React.FC<CompareViewerProps> = ({
               type="button"
               onClick={() => setSyncView((v) => !v)}
               title="同步縮放與平移"
+              aria-pressed={syncView}
               className={`inline-flex h-7 items-center gap-1 rounded border px-2 text-[11px] transition-colors whitespace-nowrap cursor-pointer ${
                 syncView
                   ? 'border-[#E5A93B]/60 bg-[#E5A93B]/15 font-medium text-[#9A630C] dark:text-[#F0BA54]'
@@ -575,13 +578,15 @@ export const CompareViewer: React.FC<CompareViewerProps> = ({
               type="button"
               onClick={() => onToggleStar(primaryEntry.id)}
               title="收藏基準圖 A"
+              aria-label={starredSet.has(primaryEntry.id) ? '取消收藏基準圖 A' : '收藏基準圖 A'}
+              aria-pressed={starredSet.has(primaryEntry.id)}
               className={`shrink-0 cursor-pointer ${
                 starredSet.has(primaryEntry.id)
                   ? 'text-[#D97706] dark:text-[#E5A93B]'
                   : 'text-[#71717A] hover:text-[#18181B] dark:hover:text-white'
               }`}
             >
-              <Star className={`h-3.5 w-3.5 ${starredSet.has(primaryEntry.id) ? 'fill-current' : ''}`} />
+              <Star className={`h-3.5 w-3.5 ${starredSet.has(primaryEntry.id) ? 'fill-current' : ''}`} aria-hidden="true" />
             </button>
           )}
           <span className="truncate font-mono text-[11px] text-[#3F3F46] dark:text-[#D4D4D8]">
@@ -596,9 +601,10 @@ export const CompareViewer: React.FC<CompareViewerProps> = ({
             type="button"
             onClick={() => adjustZoom('A', 0.8)}
             title="縮小"
+            aria-label="縮小比對影像"
             className="flex h-7 w-7 items-center justify-center rounded hover:bg-[#F4F4F5] dark:hover:bg-[#22222A] cursor-pointer"
           >
-            <ZoomOut className="h-3.5 w-3.5" />
+            <ZoomOut className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
           <span className="min-w-[44px] text-center font-mono text-[11px]">
             {Math.round(zoomA * 100)}%
@@ -607,17 +613,19 @@ export const CompareViewer: React.FC<CompareViewerProps> = ({
             type="button"
             onClick={() => adjustZoom('A', 1.25)}
             title="放大"
+            aria-label="放大比對影像"
             className="flex h-7 w-7 items-center justify-center rounded hover:bg-[#F4F4F5] dark:hover:bg-[#22222A] cursor-pointer"
           >
-            <ZoomIn className="h-3.5 w-3.5" />
+            <ZoomIn className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
           <button
             type="button"
             onClick={resetView}
             title="重設縮放與平移"
+            aria-label="重設縮放與平移"
             className="flex h-7 w-7 items-center justify-center rounded hover:bg-[#F4F4F5] dark:hover:bg-[#22222A] cursor-pointer"
           >
-            <Maximize2 className="h-3.5 w-3.5" />
+            <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
         </div>
 
@@ -631,13 +639,15 @@ export const CompareViewer: React.FC<CompareViewerProps> = ({
               type="button"
               onClick={() => onToggleStar(secondaryEntry.id)}
               title="收藏對照圖 B"
+              aria-label={starredSet.has(secondaryEntry.id) ? '取消收藏對照圖 B' : '收藏對照圖 B'}
+              aria-pressed={starredSet.has(secondaryEntry.id)}
               className={`shrink-0 cursor-pointer ${
                 starredSet.has(secondaryEntry.id)
                   ? 'text-[#D97706] dark:text-[#E5A93B]'
                   : 'text-[#71717A] hover:text-[#18181B] dark:hover:text-white'
               }`}
             >
-              <Star className={`h-3.5 w-3.5 ${starredSet.has(secondaryEntry.id) ? 'fill-current' : ''}`} />
+              <Star className={`h-3.5 w-3.5 ${starredSet.has(secondaryEntry.id) ? 'fill-current' : ''}`} aria-hidden="true" />
             </button>
           )}
         </div>

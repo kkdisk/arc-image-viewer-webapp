@@ -145,7 +145,7 @@ export function sortImagesWithExif(
   }
 
   const direction = sortKey === 'date-asc' ? 1 : -1;
-  return [...images].sort((a, b) => {
+  return images.toSorted((a, b) => {
     const ta = exifMap[a.id]?.dateTaken?.getTime() ?? null;
     const tb = exifMap[b.id]?.dateTaken?.getTime() ?? null;
     if (ta === null && tb === null) {

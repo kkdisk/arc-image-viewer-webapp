@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   applyDarkroomToRgba,
+  applyDarkroomToRgbaAsync,
   buildCurveLut,
   commitDarkroomState,
   computeCenteredCropRect,
@@ -140,5 +141,25 @@ describe('darkroom 暗房調色與曲線引擎', () => {
     history = redoDarkroomState(history);
     expect(history.present.temperature).toBe(25);
     expect(history.future).toHaveLength(0);
+  });
+
+  it('applyDarkroomToRgbaAsync 與同步版逐位元組完全一致', async () => {
+    const rgba = new Uint8ClampedArray(4 * 4 * 4);
+    for (let i = 0; i < rgba.length; i += 4) {
+      rgba[i] = (i * 7) % 256;
+      rgba[i + 1] = (i * 13) % 256;
+      rgba[i + 2] = (i * 19) % 256;
+      rgba[i + 3] = i % 8 === 0 ? 128 : 255;
+    }
+    const state = {
+      ...createDefaultDarkroomState(),
+      quickFix: { autoEnhance: true, autoContrast: false, autoWhiteBalance: false, clarity: true },
+      style: { id: 'teal-orange' as const, strength: 75 },
+      temperature: 15,
+      contrast: 1.1,
+    };
+    const syncOut = applyDarkroomToRgba(rgba, 4, 4, state);
+    const asyncOut = await applyDarkroomToRgbaAsync(rgba, 4, 4, state);
+    expect(Array.from(asyncOut)).toEqual(Array.from(syncOut));
   });
 });

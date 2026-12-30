@@ -58,3 +58,15 @@
   - 驗證 `tasks/plan.md`、`tasks/todo.md` 存在且無未完成項目。
   - 驗證 `dist/` 必備產物（`index.html`、JS、CSS、`unrar*.wasm`、`7zz*.wasm`）且不存在 `dist/src/assets`。
 - 統一指令：`npm run check`（依序執行 `lint` → `test` → `build` → `verify`）。
+
+## 五、第三階段：進階工具（查重去重＋暗房調色）
+
+1. **壓縮檔內重複／相似圖片檢查器**
+   - 新增 [src/utils/duplicateFinder.ts](../src/utils/duplicateFinder.ts)：純前端 SHA-256 精確查重（先依檔案大小分組加速）與 32×32 DCT pHash 感知相似分群（`UnionFind` + Hamming 距離）；支援合作式取消（`AbortSignal`）、保留策略（「保留最大檔」「保留首張」）與匯出去重 ZIP。
+   - 新增 [src/components/DuplicateFinderModal.tsx](../src/components/DuplicateFinderModal.tsx)：模式切換、門檻滑桿（0–16）、即時進度、逐張排除與定位檢視、批次加入精選與匯出去重 ZIP。
+2. **右側「資訊／暗房調色」雙分頁**
+   - 新增 [src/utils/darkroom.ts](../src/utils/darkroom.ts)：完整非破壞式調色管線（清晰度預乘 Alpha 強化 → 快速修復含互斥規則 → 6 種熱門風格 → 白平衡 → 細部調整 → 保形平滑／折線色調曲線 LUT → 比例裁切）、20 步 Undo/Redo 歷史管理、相容 Rust 版 Schema v1 的 JSON 預設集匯入／匯出，以及 Canvas 預覽與全解析度輸出。
+   - 新增 [src/components/CurveEditor.tsx](../src/components/CurveEditor.tsx) 與 [src/components/DarkroomPanel.tsx](../src/components/DarkroomPanel.tsx)。
+   - 整合至 [InspectorPanel.tsx](../src/components/InspectorPanel.tsx)（「資訊／暗房調色」雙分頁）、[SingleViewer.tsx](../src/components/SingleViewer.tsx)（防閃爍預覽與按住對照原圖）、[ExportModal.tsx](../src/components/ExportModal.tsx)（套用調色與裁切全解析度輸出）與 [App.tsx](../src/App.tsx)（debounce 預覽、ObjectURL 釋放、`Ctrl+Z` / `Ctrl+Y` 復原重做）。
+3. **測試補充**
+   - 新增 `src/utils/__tests__/duplicateFinder.test.ts` 與 `src/utils/__tests__/darkroom.test.ts`。

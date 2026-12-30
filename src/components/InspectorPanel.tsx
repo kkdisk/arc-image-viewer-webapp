@@ -9,6 +9,8 @@ import type {
   ViewMode,
 } from '../types/archive';
 import { formatBytes } from '../utils/archiveParser';
+import { isDarkroomIdentity, type DarkroomState } from '../utils/darkroom';
+import { DarkroomPanel } from './DarkroomPanel';
 
 interface InspectorPanelProps {
   archive: LoadedArchive;
@@ -17,6 +19,14 @@ interface InspectorPanelProps {
   histogram: HistogramData | null;
   exif: ExifMetadata | null;
   viewMode: ViewMode;
+  activeTab: 'info' | 'darkroom';
+  onChangeTab: (tab: 'info' | 'darkroom') => void;
+  darkroomState: DarkroomState;
+  canUndoDarkroom: boolean;
+  canRedoDarkroom: boolean;
+  onCommitDarkroom: (next: DarkroomState) => void;
+  onUndoDarkroom: () => void;
+  onRedoDarkroom: () => void;
   isStarred: boolean;
   starredCount: number;
   isExportingZip: boolean;
@@ -25,6 +35,7 @@ interface InspectorPanelProps {
   onOpenExport: () => void;
   onCopyImage: () => Promise<boolean>;
   onExportStarredZip: () => void;
+  onToast: (message: string, isError?: boolean) => void;
 }
 
 function gcd(a: number, b: number): number {
@@ -58,6 +69,14 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
   histogram,
   exif,
   viewMode,
+  activeTab,
+  onChangeTab,
+  darkroomState,
+  canUndoDarkroom,
+  canRedoDarkroom,
+  onCommitDarkroom,
+  onUndoDarkroom,
+  onRedoDarkroom,
   isStarred,
   starredCount,
   isExportingZip,
@@ -66,8 +85,10 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
   onOpenExport,
   onCopyImage,
   onExportStarredZip,
+  onToast,
 }) => {
   const [copied, setCopied] = useState(false);
+  const hasDarkroomEdits = !isDarkroomIdentity(darkroomState);
 
   const handleCopy = async () => {
     const ok = await onCopyImage();
@@ -112,19 +133,63 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
 
   return (
     <aside className="flex h-full w-[268px] shrink-0 flex-col overflow-y-auto border-l border-[#E2E2DC] bg-[#F7F7F4] p-4 dark:border-[#22222A] dark:bg-[#111115]">
-      {/* Header */}
-      <div className="border-b border-[#E2E2DC] pb-3 dark:border-[#22222A]">
-        <p className="text-[11px] font-medium text-[#71717A] dark:text-[#8E8E98]">影像資訊</p>
-        <p
-          className="mt-1 break-all text-sm font-semibold text-[#141417] dark:text-[#F4F4F6]"
-          title={entry.path}
+      {/* Info / Darkroom Tabs */}
+      <div className="mb-3 grid grid-cols-2 gap-1 rounded-md bg-[#ECECE8] p-0.5 dark:bg-[#18181F]">
+        <button
+          type="button"
+          onClick={() => onChangeTab('info')}
+          className={`rounded py-1 text-xs transition-colors cursor-pointer ${
+            activeTab === 'info'
+              ? 'bg-white font-medium text-[#141417] shadow-xs dark:bg-[#262630] dark:text-[#F4F4F6]'
+              : 'text-[#52525B] hover:text-[#141417] dark:text-[#9898A3] dark:hover:text-[#F4F4F6]'
+          }`}
         >
-          {entry.name}
-        </p>
-        <p className="mt-1 break-all font-mono text-[11px] text-[#71717A] dark:text-[#8E8E98]">
-          {entry.folder ? `${entry.folder}/` : '壓縮檔根目錄'}
-        </p>
+          影像資訊
+        </button>
+        <button
+          type="button"
+          onClick={() => onChangeTab('darkroom')}
+          className={`inline-flex items-center justify-center gap-1.5 rounded py-1 text-xs transition-colors cursor-pointer ${
+            activeTab === 'darkroom'
+              ? 'bg-white font-medium text-[#141417] shadow-xs dark:bg-[#262630] dark:text-[#F4F4F6]'
+              : 'text-[#52525B] hover:text-[#141417] dark:text-[#9898A3] dark:hover:text-[#F4F4F6]'
+          }`}
+        >
+          暗房調色
+          {hasDarkroomEdits && (
+            <span className="inline-block h-1.5 w-1.5 rounded-full bg-[#E5A93B]" />
+          )}
+        </button>
       </div>
+
+      {activeTab === 'darkroom' ? (
+        <DarkroomPanel
+          state={darkroomState}
+          histogram={histogram}
+          imageWidth={dimensions?.width ?? 0}
+          imageHeight={dimensions?.height ?? 0}
+          canUndo={canUndoDarkroom}
+          canRedo={canRedoDarkroom}
+          onCommit={onCommitDarkroom}
+          onUndo={onUndoDarkroom}
+          onRedo={onRedoDarkroom}
+          onOpenExport={onOpenExport}
+          onToast={onToast}
+        />
+      ) : (
+        <>
+          {/* Header */}
+          <div className="border-b border-[#E2E2DC] pb-3 dark:border-[#22222A]">
+            <p
+              className="break-all text-sm font-semibold text-[#141417] dark:text-[#F4F4F6]"
+              title={entry.path}
+            >
+              {entry.name}
+            </p>
+            <p className="mt-1 break-all font-mono text-[11px] text-[#71717A] dark:text-[#8E8E98]">
+              {entry.folder ? `${entry.folder}/` : '壓縮檔根目錄'}
+            </p>
+          </div>
 
       {/* Live RGB + Luminance Histogram */}
       <div className="border-b border-[#E2E2DC] py-4 dark:border-[#22222A]">
@@ -325,6 +390,8 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
           </button>
         )}
       </div>
+        </>
+      )}
     </aside>
   );
 };

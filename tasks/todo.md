@@ -23,3 +23,12 @@
 - [x] 新增 `magnifier`、`sampling`、`exif`、`compare`、`imageExport` 單元測試並擴充 `archiveParser` 測試
 - [x] 建立 `scripts/verify.mjs` 並於 `package.json` 新增 `verify` 與 `check` 指令
 - [x] 執行 `npm run check`（`lint` + `test` + `build` + `verify`）全部通過
+
+## 第三階段：進階工具（查重去重＋暗房調色）
+- [x] 更新 `tasks/plan.md` 與 `tasks/todo.md` 納入第三階段
+- [x] 實作 `src/utils/duplicateFinder.ts`（SHA-256、DCT pHash、Hamming、Union-Find、去重匯出 ZIP）
+- [x] 實作 `src/components/DuplicateFinderModal.tsx`（掃描控制、進度、保留策略、定位與匯出）
+- [x] 實作 `src/utils/darkroom.ts`（快速修復、6 種熱門風格、保形曲線、裁切、JSON 預設集、20 步歷史）
+- [x] 實作 `src/components/CurveEditor.tsx` 與 `src/components/DarkroomPanel.tsx`
+- [x] 整合至 `InspectorPanel`、`SingleViewer`、`ExportModal`、`App.tsx`、`Modals.tsx`、`README.md`
+- [x] 新增 `duplicateFinder.test.ts` 與 `darkroom.test.ts` 並通過 `npm run check`

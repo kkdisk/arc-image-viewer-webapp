@@ -126,6 +126,7 @@ const SHORTCUT_ITEMS: Array<{ keys: string; desc: string }> = [
   { keys: 'V / B / C / G', desc: '單頁 / 雙頁漫畫 / 雙圖比對 / 網格總覽' },
   { keys: 'Ctrl+C / Ctrl+V', desc: '複製目前圖片 / 貼上剪貼簿圖片檢視' },
   { keys: 'Ctrl+Shift+C', desc: '複製壓縮檔內來源路徑' },
+  { keys: 'Ctrl+Z / Ctrl+Y', desc: '暗房調色復原 / 重做' },
   { keys: 'S', desc: '標記或取消精選星號' },
   { keys: '[ / I', desc: '開關左側縮圖側邊欄 / 右側資訊面板' },
   { keys: 'Esc', desc: '退出幻燈片或關閉視窗' },

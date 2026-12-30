@@ -40,6 +40,9 @@ interface SingleViewerProps {
   isStarred: boolean;
   shortcutsEnabled?: boolean;
   samplingMode: ZoomSamplingMode;
+  overridePreviewUrl?: string | null;
+  hasDarkroomEdits?: boolean;
+  isRenderingDarkroom?: boolean;
   onChangeSamplingMode: (mode: ZoomSamplingMode) => void;
   onOpenExport: () => void;
   onPrev: () => void;
@@ -58,6 +61,9 @@ export const SingleViewer: React.FC<SingleViewerProps> = ({
   isStarred,
   shortcutsEnabled = true,
   samplingMode,
+  overridePreviewUrl = null,
+  hasDarkroomEdits = false,
+  isRenderingDarkroom = false,
   onChangeSamplingMode,
   onOpenExport,
   onPrev,
@@ -67,6 +73,7 @@ export const SingleViewer: React.FC<SingleViewerProps> = ({
   onStartSlideshow,
   onImageLoaded,
 }) => {
+  const [holdingOriginal, setHoldingOriginal] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const imgRef = useRef<HTMLImageElement>(null);
   const [imageUrl, setImageUrl] = useState<string | null>(() => cache.getCachedFullUrl(entry.id) ?? null);
@@ -459,7 +466,7 @@ export const SingleViewer: React.FC<SingleViewerProps> = ({
           <img
             ref={imgRef}
             key={entry.id}
-            src={imageUrl}
+            src={!holdingOriginal && hasDarkroomEdits && overridePreviewUrl ? overridePreviewUrl : imageUrl}
             alt={entry.name}
             referrerPolicy="no-referrer"
             draggable={false}
@@ -467,7 +474,9 @@ export const SingleViewer: React.FC<SingleViewerProps> = ({
               const img = e.currentTarget;
               const dims = { width: img.naturalWidth, height: img.naturalHeight };
               setNaturalDims(dims);
-              onImageLoaded?.(img, dims);
+              if (!hasDarkroomEdits || !overridePreviewUrl || holdingOriginal) {
+                onImageLoaded?.(img, dims);
+              }
             }}
             onError={() => {
               setError('瀏覽器無法顯示此圖片格式。');
@@ -479,6 +488,29 @@ export const SingleViewer: React.FC<SingleViewerProps> = ({
             }}
             className="max-h-[calc(100%-64px)] max-w-[calc(100%-64px)] object-contain will-change-transform shadow-[0_20px_60px_rgba(0,0,0,0.35)]"
           />
+        )}
+
+        {/* 暗房調色預覽提示與按住對照原圖 */}
+        {hasDarkroomEdits && imageUrl && !error && (
+          <div className="absolute top-3 left-1/2 z-20 -translate-x-1/2 flex items-center gap-2 rounded-full border border-[#E5A93B]/50 bg-[#141419]/88 px-3 py-1 text-[11px] text-[#F4F4F6] shadow-lg backdrop-blur-md">
+            <span className="font-medium text-[#E5A93B]">
+              {isRenderingDarkroom ? '正在運算預覽…' : holdingOriginal ? '對照原圖中' : '暗房預覽中'}
+            </span>
+            <button
+              type="button"
+              onMouseDown={(e) => {
+                e.stopPropagation();
+                setHoldingOriginal(true);
+              }}
+              onMouseUp={() => setHoldingOriginal(false)}
+              onMouseLeave={() => setHoldingOriginal(false)}
+              onTouchStart={() => setHoldingOriginal(true)}
+              onTouchEnd={() => setHoldingOriginal(false)}
+              className="rounded-full border border-white/20 px-2 py-0.5 text-[10px] text-white/85 hover:bg-white/10 cursor-pointer"
+            >
+              按住對照原圖
+            </button>
+          </div>
         )}
 
         {/* 局部放大鏡浮動檢視器 */}

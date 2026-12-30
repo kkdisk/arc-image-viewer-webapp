@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Download, Lock, Unlock, X } from 'lucide-react';
 import type { ArchiveImageEntry, ImageDimensions } from '../types/archive';
 import { triggerDownload } from '../utils/archiveParser';
+import { isDarkroomIdentity, renderDarkroomBlob, type DarkroomState } from '../utils/darkroom';
 import {
   buildExportFilename,
   computeExportDimensions,
@@ -14,6 +15,7 @@ import {
 interface ExportModalProps {
   entry: ArchiveImageEntry;
   dimensions: ImageDimensions | null;
+  darkroomState?: DarkroomState | null;
   onExported: (filename: string, sizeBytes: number) => void;
   onClose: () => void;
 }
@@ -22,18 +24,29 @@ const SCALE_PRESETS = [1, 0.75, 0.5, 0.25];
 
 /**
  * 匯出副本對話框：支援 PNG / JPEG / WebP 轉檔、品質設定、鎖定比例縮放與 JPEG 透明底色。
- * 僅產生並下載新檔案，不會修改來源壓縮檔。
+ * 若目前有暗房調色或裁切效果，將一併於全解析度輸出。
  */
 export const ExportModal: React.FC<ExportModalProps> = ({
   entry,
   dimensions,
+  darkroomState = null,
   onExported,
   onClose,
 }) => {
-  const [origW, setOrigW] = useState(dimensions?.width ?? 0);
-  const [origH, setOrigH] = useState(dimensions?.height ?? 0);
-  const [width, setWidth] = useState(dimensions?.width ?? 0);
-  const [height, setHeight] = useState(dimensions?.height ?? 0);
+  const hasDarkroom = Boolean(darkroomState && !isDarkroomIdentity(darkroomState));
+  const initialW =
+    dimensions && darkroomState?.crop
+      ? Math.max(1, Math.round(dimensions.width * darkroomState.crop.width))
+      : dimensions?.width ?? 0;
+  const initialH =
+    dimensions && darkroomState?.crop
+      ? Math.max(1, Math.round(dimensions.height * darkroomState.crop.height))
+      : dimensions?.height ?? 0;
+
+  const [origW, setOrigW] = useState(initialW);
+  const [origH, setOrigH] = useState(initialH);
+  const [width, setWidth] = useState(initialW);
+  const [height, setHeight] = useState(initialH);
   const [lockAspect, setLockAspect] = useState(true);
   const [format, setFormat] = useState<ExportFormat>('image/jpeg');
   const [qualityPct, setQualityPct] = useState(90);
@@ -50,10 +63,16 @@ export const ExportModal: React.FC<ExportModalProps> = ({
       .then((blob) => createImageBitmap(blob))
       .then((bitmap) => {
         if (!cancelled) {
-          setOrigW(bitmap.width);
-          setOrigH(bitmap.height);
-          setWidth(bitmap.width);
-          setHeight(bitmap.height);
+          const cw = darkroomState?.crop
+            ? Math.max(1, Math.round(bitmap.width * darkroomState.crop.width))
+            : bitmap.width;
+          const ch = darkroomState?.crop
+            ? Math.max(1, Math.round(bitmap.height * darkroomState.crop.height))
+            : bitmap.height;
+          setOrigW(cw);
+          setOrigH(ch);
+          setWidth(cw);
+          setHeight(ch);
         }
         bitmap.close();
       })
@@ -107,13 +126,25 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     setError(null);
     try {
       const sourceBlob = await entry.loadBlob();
-      const outBlob = await renderExportBlob(sourceBlob, {
-        format,
-        quality: normalizeQuality(qualityPct / 100),
-        width,
-        height,
-        backgroundColor,
-      });
+      let outBlob: Blob;
+      if (hasDarkroom && darkroomState) {
+        const rendered = await renderDarkroomBlob(sourceBlob, darkroomState, {
+          format,
+          quality: normalizeQuality(qualityPct / 100),
+          targetWidth: width,
+          targetHeight: height,
+          backgroundColor,
+        });
+        outBlob = rendered.blob;
+      } else {
+        outBlob = await renderExportBlob(sourceBlob, {
+          format,
+          quality: normalizeQuality(qualityPct / 100),
+          width,
+          height,
+          backgroundColor,
+        });
+      }
       const filename = buildExportFilename(entry.name, format);
       triggerDownload(outBlob, filename);
       onExported(filename, outBlob.size);
@@ -302,7 +333,9 @@ export const ExportModal: React.FC<ExportModalProps> = ({
           </div>
 
           <p className="rounded-lg bg-[#F4F4F0] px-3 py-2 text-[11px] leading-relaxed text-[#52525B] dark:bg-[#1A1A22] dark:text-[#9898A3]">
-            匯出副本不會修改來源壓縮檔，且不會保留原始 EXIF / GPS / ICC 資訊。
+            {hasDarkroom
+              ? '將套用目前的暗房調色與裁切效果於全解析度輸出；不會修改來源壓縮檔，亦不保留 EXIF。'
+              : '匯出副本不會修改來源壓縮檔，且不會保留原始 EXIF / GPS / ICC 資訊。'}
           </p>
 
           {error && <p className="text-xs text-red-500">{error}</p>}

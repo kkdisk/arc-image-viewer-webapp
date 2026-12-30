@@ -4,6 +4,7 @@ import {
   BookOpen,
   Calendar,
   Columns2,
+  CopyCheck,
   FolderOpen,
   Info,
   Keyboard,
@@ -22,6 +23,7 @@ import {
 } from 'lucide-react';
 import { ArchiveSidebar } from './components/ArchiveSidebar';
 import { CompareViewer } from './components/CompareViewer';
+import { DuplicateFinderModal } from './components/DuplicateFinderModal';
 import { ExportModal } from './components/ExportModal';
 import { FullscreenSlideshow } from './components/FullscreenSlideshow';
 import { GridGallery } from './components/GridGallery';
@@ -54,6 +56,17 @@ import {
   parseArchiveFile,
   triggerDownload,
 } from './utils/archiveParser';
+import {
+  commitDarkroomState,
+  createDarkroomHistory,
+  createDefaultDarkroomState,
+  isDarkroomIdentity,
+  redoDarkroomState,
+  renderDarkroomBlob,
+  undoDarkroomState,
+  type DarkroomHistory,
+  type DarkroomState,
+} from './utils/darkroom';
 import {
   collectDateBuckets,
   extractExifFromBlob,
@@ -138,7 +151,14 @@ export default function App() {
   const [showMobileMenu, setShowMobileMenu] = useState<boolean>(false);
   const [showShortcuts, setShowShortcuts] = useState<boolean>(false);
   const [showExportModal, setShowExportModal] = useState<boolean>(false);
+  const [showDuplicateModal, setShowDuplicateModal] = useState<boolean>(false);
+  const [inspectorTab, setInspectorTab] = useState<'info' | 'darkroom'>('info');
   const [slideshowOpen, setSlideshowOpen] = useState<boolean>(false);
+
+  const [darkroomHistoryMap, setDarkroomHistoryMap] = useState<Record<string, DarkroomHistory>>({});
+  const [darkroomPreviewUrl, setDarkroomPreviewUrl] = useState<string | null>(null);
+  const [isRenderingDarkroom, setIsRenderingDarkroom] = useState<boolean>(false);
+  const darkroomPreviewUrlRef = useRef<string | null>(null);
 
   const exifGenRef = useRef<number>(0);
 
@@ -273,6 +293,95 @@ export default function App() {
 
   const currentEntry: ArchiveImageEntry | null = filteredImages[currentIndex] ?? null;
   const currentExif: ExifMetadata | null = currentEntry ? exifMap[currentEntry.id] ?? null : null;
+  const currentDarkroomHistory = currentEntry
+    ? darkroomHistoryMap[currentEntry.id] ?? null
+    : null;
+  const currentDarkroomState: DarkroomState =
+    currentDarkroomHistory?.present ?? createDefaultDarkroomState();
+  const hasCurrentDarkroomEdits = !isDarkroomIdentity(currentDarkroomState);
+
+  const handleCommitDarkroom = useCallback(
+    (next: DarkroomState) => {
+      if (!currentEntry) return;
+      setDarkroomHistoryMap((prev) => {
+        const base = prev[currentEntry.id] ?? createDarkroomHistory();
+        return { ...prev, [currentEntry.id]: commitDarkroomState(base, next) };
+      });
+    },
+    [currentEntry]
+  );
+
+  const handleUndoDarkroom = useCallback(() => {
+    if (!currentEntry) return;
+    setDarkroomHistoryMap((prev) => {
+      const base = prev[currentEntry.id];
+      if (!base) return prev;
+      return { ...prev, [currentEntry.id]: undoDarkroomState(base) };
+    });
+  }, [currentEntry]);
+
+  const handleRedoDarkroom = useCallback(() => {
+    if (!currentEntry) return;
+    setDarkroomHistoryMap((prev) => {
+      const base = prev[currentEntry.id];
+      if (!base) return prev;
+      return { ...prev, [currentEntry.id]: redoDarkroomState(base) };
+    });
+  }, [currentEntry]);
+
+  // 暗房預覽：120ms debounce 產生代理預覽 ObjectURL，渲染中保留舊畫面防閃爍，並釋放舊 URL
+  useEffect(() => {
+    if (!currentEntry || !hasCurrentDarkroomEdits) {
+      if (darkroomPreviewUrlRef.current) {
+        URL.revokeObjectURL(darkroomPreviewUrlRef.current);
+        darkroomPreviewUrlRef.current = null;
+      }
+      setDarkroomPreviewUrl(null);
+      setIsRenderingDarkroom(false);
+      return;
+    }
+
+    let cancelled = false;
+    setIsRenderingDarkroom(true);
+    const timer = window.setTimeout(() => {
+      currentEntry
+        .loadBlob()
+        .then((blob) =>
+          renderDarkroomBlob(blob, currentDarkroomState, {
+            maxEdge: 1400,
+            format: 'image/jpeg',
+            quality: 0.92,
+          })
+        )
+        .then(({ blob }) => {
+          if (cancelled) return;
+          const nextUrl = URL.createObjectURL(blob);
+          if (darkroomPreviewUrlRef.current) {
+            URL.revokeObjectURL(darkroomPreviewUrlRef.current);
+          }
+          darkroomPreviewUrlRef.current = nextUrl;
+          setDarkroomPreviewUrl(nextUrl);
+          setIsRenderingDarkroom(false);
+        })
+        .catch(() => {
+          if (!cancelled) setIsRenderingDarkroom(false);
+        });
+    }, 120);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [currentEntry, currentDarkroomState, hasCurrentDarkroomEdits]);
+
+  useEffect(() => {
+    return () => {
+      if (darkroomPreviewUrlRef.current) {
+        URL.revokeObjectURL(darkroomPreviewUrlRef.current);
+        darkroomPreviewUrlRef.current = null;
+      }
+    };
+  }, []);
 
   // 切換壓縮檔時取消先前的背景 EXIF 索引並重置篩選狀態
   useEffect(() => {
@@ -596,6 +705,13 @@ export default function App() {
   const handleCloseArchive = useCallback(
     (archiveId: string) => {
       cache.revokeArchive(archiveId);
+      setDarkroomHistoryMap((prev) => {
+        const next: Record<string, DarkroomHistory> = {};
+        for (const [k, v] of Object.entries(prev)) {
+          if (!k.startsWith(archiveId)) next[k] = v;
+        }
+        return next;
+      });
       setArchives((prev) => {
         const remaining = prev.filter((a) => a.id !== archiveId);
         if (activeArchiveId === archiveId) {
@@ -608,6 +724,20 @@ export default function App() {
       });
     },
     [activeArchiveId, cache]
+  );
+
+  const handleAddKeptToStarred = useCallback(
+    (keptIds: string[]) => {
+      if (!activeArchiveId) return;
+      setArchives((prev) =>
+        prev.map((a) => {
+          if (a.id !== activeArchiveId) return a;
+          const merged = new Set([...a.starredIds, ...keptIds]);
+          return { ...a, starredIds: Array.from(merged) };
+        })
+      );
+    },
+    [activeArchiveId]
   );
 
   const handleToggleStar = useCallback(
@@ -742,7 +872,7 @@ export default function App() {
 
   // Global keyboard shortcuts (disabled while Slideshow / modals are open)
   useEffect(() => {
-    if (slideshowOpen || passwordPrompt || showExportModal) return;
+    if (slideshowOpen || passwordPrompt || showExportModal || showDuplicateModal) return;
     const onKeyDown = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement | null)?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
@@ -759,6 +889,23 @@ export default function App() {
         return;
       }
       if (!activeArchive || filteredImages.length === 0) return;
+
+      // 暗房復原／重做快捷鍵（Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y）
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+        if (inspectorTab === 'darkroom') {
+          e.preventDefault();
+          if (e.shiftKey) handleRedoDarkroom();
+          else handleUndoDarkroom();
+          return;
+        }
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
+        if (inspectorTab === 'darkroom') {
+          e.preventDefault();
+          handleRedoDarkroom();
+          return;
+        }
+      }
 
       // Ctrl+C / Cmd+C（保留文字選取時的原生複製）與 Ctrl+Shift+C 複製路徑
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'c') {
@@ -833,6 +980,8 @@ export default function App() {
     slideshowOpen,
     passwordPrompt,
     showExportModal,
+    showDuplicateModal,
+    inspectorTab,
     activeArchive,
     filteredImages.length,
     viewMode,
@@ -843,6 +992,8 @@ export default function App() {
     handleToggleStar,
     handleCopyCurrentImage,
     handleCopySourcePath,
+    handleUndoDarkroom,
+    handleRedoDarkroom,
   ]);
 
   // Global drag-and-drop handlers
@@ -1165,6 +1316,16 @@ export default function App() {
 
             <button
               type="button"
+              onClick={() => setShowDuplicateModal(true)}
+              title="掃描壓縮檔內重複或相似圖片"
+              className="hidden h-8 items-center gap-1.5 rounded-md border border-[#DCDCD5] bg-white px-2.5 text-xs text-[#52525B] transition-colors hover:text-[#141417] dark:border-[#262632] dark:bg-[#191920] dark:text-[#A1A1AA] dark:hover:text-white whitespace-nowrap shrink-0 lg:inline-flex cursor-pointer"
+            >
+              <CopyCheck className="h-3.5 w-3.5" />
+              查重
+            </button>
+
+            <button
+              type="button"
               onClick={() => setOnlyStarred((v) => !v)}
               className={`inline-flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 onlyStarred
@@ -1442,9 +1603,16 @@ export default function App() {
                   cache={cache}
                   isStarred={starredSet.has(currentEntry.id)}
                   shortcutsEnabled={
-                    !slideshowOpen && !passwordPrompt && !showShortcuts && !showExportModal
+                    !slideshowOpen &&
+                    !passwordPrompt &&
+                    !showShortcuts &&
+                    !showExportModal &&
+                    !showDuplicateModal
                   }
                   samplingMode={prefs.samplingMode}
+                  overridePreviewUrl={darkroomPreviewUrl}
+                  hasDarkroomEdits={hasCurrentDarkroomEdits}
+                  isRenderingDarkroom={isRenderingDarkroom}
                   onChangeSamplingMode={(mode) => setPrefs((p) => ({ ...p, samplingMode: mode }))}
                   onOpenExport={() => setShowExportModal(true)}
                   onPrev={() => selectImageByIndex(currentIndex - 1)}
@@ -1510,6 +1678,14 @@ export default function App() {
                     histogram={currentHistogram}
                     exif={currentExif}
                     viewMode={viewMode}
+                    activeTab={inspectorTab}
+                    onChangeTab={setInspectorTab}
+                    darkroomState={currentDarkroomState}
+                    canUndoDarkroom={Boolean(currentDarkroomHistory?.past.length)}
+                    canRedoDarkroom={Boolean(currentDarkroomHistory?.future.length)}
+                    onCommitDarkroom={handleCommitDarkroom}
+                    onUndoDarkroom={handleUndoDarkroom}
+                    onRedoDarkroom={handleRedoDarkroom}
                     isStarred={Boolean(currentEntry && starredSet.has(currentEntry.id))}
                     starredCount={activeArchive.starredIds.length}
                     isExportingZip={isExportingZip}
@@ -1520,6 +1696,7 @@ export default function App() {
                     onOpenExport={() => setShowExportModal(true)}
                     onCopyImage={handleCopyCurrentImage}
                     onExportStarredZip={() => void handleExportStarredZip()}
+                    onToast={showToast}
                   />
                 </div>
               </>
@@ -1571,10 +1748,30 @@ export default function App() {
         <ExportModal
           entry={currentEntry}
           dimensions={currentDims}
+          darkroomState={hasCurrentDarkroomEdits ? currentDarkroomState : null}
           onExported={(filename, sizeBytes) => {
             showToast(`已匯出副本：${filename}（${formatBytes(sizeBytes)}）`);
           }}
           onClose={() => setShowExportModal(false)}
+        />
+      )}
+
+      {/* Duplicate / Similar Image Finder Modal */}
+      {showDuplicateModal && activeArchive && (
+        <DuplicateFinderModal
+          archive={activeArchive}
+          cache={cache}
+          onLocateImage={(entry) => {
+            setSelectedFolder('');
+            setSearchQuery('');
+            setDateFilter('');
+            setOnlyStarred(false);
+            selectImageById(entry.id);
+            setViewMode('single');
+          }}
+          onAddKeptToStarred={handleAddKeptToStarred}
+          onToast={showToast}
+          onClose={() => setShowDuplicateModal(false)}
         />
       )}
 

@@ -76,6 +76,12 @@ if (!fs.existsSync(distAssetsDir)) {
   }
 }
 
+for (const pwaFile of ['manifest.webmanifest', 'sw.js', 'pwa-icon.svg', 'pwa-192x192.png', 'pwa-512x512.png']) {
+  if (!fs.existsSync(path.join(distDir, pwaFile))) {
+    errors.push(`[PWA 檢查] 缺少 dist/${pwaFile}`);
+  }
+}
+
 if (errors.length > 0) {
   console.error('自動化驗證失敗：\n' + errors.map((e) => `  ✗ ${e}`).join('\n'));
   process.exit(1);
@@ -83,4 +89,4 @@ if (errors.length > 0) {
 
 console.log('✓ 靜態檢查通過（無 debugger / console.log）');
 console.log('✓ 計畫與待辦清單檢查通過（tasks/plan.md、tasks/todo.md 全部完成）');
-console.log('✓ 建置產物檢查通過（JS / CSS / unrar.wasm / 7zz.wasm 齊全，無冗餘目錄）');
+console.log('✓ 建置產物檢查通過（JS / CSS / unrar.wasm / 7zz.wasm / PWA 產物齊全，無冗餘目錄）');

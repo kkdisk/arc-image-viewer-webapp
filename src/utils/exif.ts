@@ -1,6 +1,13 @@
-import exifr from 'exifr';
 import type { ArchiveImageEntry, ExifMetadata, SortKey } from '../types/archive';
 import { sortImages } from './archiveParser';
+
+let exifrPromise: Promise<typeof import('exifr').default> | null = null;
+async function loadExifr() {
+  if (!exifrPromise) {
+    exifrPromise = import('exifr').then((mod) => mod.default);
+  }
+  return exifrPromise;
+}
 
 const EXIF_HEADER_BYTES = 512 * 1024;
 const naturalCollator = new Intl.Collator('zh-Hant', {
@@ -64,6 +71,7 @@ export async function extractExifFromBlob(blob: Blob): Promise<ExifMetadata> {
   }
 
   try {
+    const exifr = await loadExifr();
     const header = blob.size > EXIF_HEADER_BYTES ? blob.slice(0, EXIF_HEADER_BYTES) : blob;
     const raw = (await exifr.parse(header, {
       pick: [

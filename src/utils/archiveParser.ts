@@ -1,5 +1,3 @@
-import JSZip from 'jszip';
-import { gunzipSync } from 'fflate';
 import type {
   ArchiveFormat,
   ArchiveImageEntry,
@@ -326,7 +324,8 @@ async function parseZipLikeArchive(
     throw new Error(ENCRYPTED_ZIP_MESSAGE);
   }
 
-  let zip: JSZip;
+  const { default: JSZip } = await import('jszip');
+  let zip: Awaited<ReturnType<typeof JSZip.loadAsync>>;
   try {
     zip = await JSZip.loadAsync(buffer, {
       decodeFileName: (bytes: string[] | Uint8Array | Buffer) => {
@@ -719,7 +718,8 @@ async function parseTarArchive(
   parentArchiveName?: string
 ): Promise<LoadedArchive> {
   const rawBuffer = new Uint8Array(await file.arrayBuffer());
-  const tarBytes = format === 'tar.gz' ? gunzipSync(rawBuffer) : rawBuffer;
+  const tarBytes =
+    format === 'tar.gz' ? (await import('fflate')).gunzipSync(rawBuffer) : rawBuffer;
 
   const images: ArchiveImageEntry[] = [];
   const nestedArchives: NestedArchiveEntry[] = [];
@@ -1091,6 +1091,7 @@ export async function exportStarredAsZip(
   const targets = archive.images.filter((img) => starredSet.has(img.id));
   if (targets.length === 0) return;
 
+  const { default: JSZip } = await import('jszip');
   const outZip = new JSZip();
   for (let i = 0; i < targets.length; i++) {
     const img = targets[i];

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { lazy, Suspense, useState } from 'react';
 import { Archive, Check, Copy, Download, FileOutput, Star } from 'lucide-react';
 import type {
   ArchiveImageEntry,
@@ -10,7 +10,10 @@ import type {
 } from '../types/archive';
 import { formatBytes } from '../utils/archiveParser';
 import { isDarkroomIdentity, type DarkroomState } from '../utils/darkroom';
-import { DarkroomPanel } from './DarkroomPanel';
+
+const DarkroomPanel = lazy(() =>
+  import('./DarkroomPanel').then((mod) => ({ default: mod.DarkroomPanel }))
+);
 
 interface InspectorPanelProps {
   archive: LoadedArchive;
@@ -174,19 +177,27 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
       </div>
 
       {activeTab === 'darkroom' ? (
-        <DarkroomPanel
-          state={darkroomState}
-          histogram={histogram}
-          imageWidth={dimensions?.width ?? 0}
-          imageHeight={dimensions?.height ?? 0}
-          canUndo={canUndoDarkroom}
-          canRedo={canRedoDarkroom}
-          onCommit={onCommitDarkroom}
-          onUndo={onUndoDarkroom}
-          onRedo={onRedoDarkroom}
-          onOpenExport={onOpenExport}
-          onToast={onToast}
-        />
+        <Suspense
+          fallback={
+            <div className="flex flex-1 items-center justify-center py-10 text-xs text-[#71717A] dark:text-[#8E8E98]">
+              載入暗房調色面板中…
+            </div>
+          }
+        >
+          <DarkroomPanel
+            state={darkroomState}
+            histogram={histogram}
+            imageWidth={dimensions?.width ?? 0}
+            imageHeight={dimensions?.height ?? 0}
+            canUndo={canUndoDarkroom}
+            canRedo={canRedoDarkroom}
+            onCommit={onCommitDarkroom}
+            onUndo={onUndoDarkroom}
+            onRedo={onRedoDarkroom}
+            onOpenExport={onOpenExport}
+            onToast={onToast}
+          />
+        </Suspense>
       ) : (
         <>
           {/* Header */}

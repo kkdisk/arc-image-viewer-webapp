@@ -1,4 +1,5 @@
 import { normalizeQuality, type ExportFormat } from './imageExport';
+import { canUseImageWorker, renderDarkroomInWorker } from './imageWorkerClient';
 import { LONG_TASK_BUDGET_MS, yieldToMain } from './scheduler';
 
 export interface CurvePoint {
@@ -1101,6 +1102,22 @@ export async function renderDarkroomBlob(
 ): Promise<{ blob: Blob; width: number; height: number }> {
   const signal = options?.signal;
   signal?.throwIfAborted();
+
+  if (canUseImageWorker()) {
+    try {
+      return await renderDarkroomInWorker(sourceBlob, state, options);
+    } catch (err) {
+      if (
+        (err instanceof DOMException && err.name === 'AbortError') ||
+        (err instanceof Error && err.name === 'AbortError') ||
+        signal?.aborted
+      ) {
+        throw err;
+      }
+      // 環境不支援 OffscreenCanvas 或 Worker 初始化異常時自動降級回主執行緒
+    }
+  }
+
   const bitmap = await createImageBitmap(sourceBlob);
   try {
     signal?.throwIfAborted();

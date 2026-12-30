@@ -1,6 +1,10 @@
-import JSZip from 'jszip';
 import type { ArchiveImageEntry, LoadedArchive } from '../types/archive';
 import { triggerDownload } from './archiveParser';
+import {
+  canUseImageWorker,
+  clusterPHashIndicesInWorker,
+  computeImagePHashInWorker,
+} from './imageWorkerClient';
 import { LONG_TASK_BUDGET_MS, yieldToMain } from './scheduler';
 
 export type DuplicateMode = 'exact' | 'similar';
@@ -359,9 +363,25 @@ export async function computeExactSha256(blob: Blob): Promise<string> {
 }
 
 /**
- * 使用瀏覽器 Canvas 將圖片縮至 32×32 灰階後計算 pHash。
+ * 計算單張圖片的 64-bit pHash；環境支援時優先交由 Web Worker 處理，否則降級主執行緒。
  */
-export async function computeImagePHash(blob: Blob): Promise<Uint8Array> {
+export async function computeImagePHash(blob: Blob, signal?: AbortSignal): Promise<Uint8Array> {
+  signal?.throwIfAborted();
+  if (canUseImageWorker()) {
+    try {
+      return await computeImagePHashInWorker(blob, signal);
+    } catch (err) {
+      if (
+        (err instanceof DOMException && err.name === 'AbortError') ||
+        (err instanceof Error && err.name === 'AbortError') ||
+        signal?.aborted
+      ) {
+        throw err;
+      }
+      // Worker 執行失敗時降級回主執行緒 Canvas
+    }
+  }
+
   const bitmap = await createImageBitmap(blob);
   try {
     const dim = DEFAULT_PHASH_DIM;
@@ -492,7 +512,7 @@ export async function scanArchiveDuplicates(
         try {
           const blob = await img.loadBlob();
           if (signal?.aborted) return;
-          const hash = await computeImagePHash(blob);
+          const hash = await computeImagePHash(blob, signal);
           results.push({ entry: img, hash });
         } catch {
           // 單張解碼失敗略過
@@ -507,7 +527,32 @@ export async function scanArchiveDuplicates(
   await Promise.all(workers);
   if (signal?.aborted) return [];
 
-  return clusterByPHashAsync(results, Math.max(0, Math.min(64, threshold)), signal);
+  const clampedThreshold = Math.max(0, Math.min(64, threshold));
+  if (results.length >= 2 && canUseImageWorker()) {
+    try {
+      const rawGroups = await clusterPHashIndicesInWorker(
+        results.map((r) => r.hash),
+        clampedThreshold,
+        signal
+      );
+      return rawGroups.map((g, idx) => ({
+        id: `dup-group-${idx}`,
+        items: g.indices.map((i) => results[i].entry),
+        maxDistance: g.maxDistance,
+      }));
+    } catch (err) {
+      if (
+        (err instanceof DOMException && err.name === 'AbortError') ||
+        (err instanceof Error && err.name === 'AbortError') ||
+        signal?.aborted
+      ) {
+        return [];
+      }
+      // Worker 聚類失敗時降級回主執行緒
+    }
+  }
+
+  return clusterByPHashAsync(results, clampedThreshold, signal);
 }
 
 /**
@@ -521,6 +566,7 @@ export async function exportDeduplicatedZip(
   const kept = archive.images.filter((img) => !excludedIds.has(img.id));
   if (kept.length === 0) return 0;
 
+  const { default: JSZip } = await import('jszip');
   const outZip = new JSZip();
   for (let i = 0; i < kept.length; i++) {
     const img = kept[i];

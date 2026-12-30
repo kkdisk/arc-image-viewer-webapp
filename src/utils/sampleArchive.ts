@@ -1,4 +1,3 @@
-import JSZip from 'jszip';
 import sampleKyotoUrl from '../assets/images/sample_kyoto_architecture_1798595521810.jpg';
 import sampleRainyAlleyUrl from '../assets/images/sample_rainy_alley_1798595522398.jpg';
 import sampleCoastalCliffsUrl from '../assets/images/sample_coastal_cliffs_1798595522020.jpg';
@@ -42,6 +41,7 @@ let cachedSampleFile: File | null = null;
 export async function buildSampleZipFile(): Promise<File> {
   if (cachedSampleFile) return cachedSampleFile;
 
+  const { default: JSZip } = await import('jszip');
   const zip = new JSZip();
   const baseTime = new Date('2026-10-18T09:30:00');
 

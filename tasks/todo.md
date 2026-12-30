@@ -44,3 +44,9 @@
 - [x] `NativeDialog.tsx` 通知容器補上 `role="region" aria-label="系統通知"`
 - [x] 安裝 `@testing-library/react` 與 `jsdom` 並新增 `src/components/__tests__/uiRegressions.test.tsx`（7 項 UI 回歸測試）
 - [x] 升版至 `1.0.1`、通過 `npm run check` 並建立 tag `v1.0.1`
+
+## P1：PWA 離線安裝、Code Splitting 與 Web Worker（v1.1.0）
+- [x] 安裝 `vite-plugin-pwa`，建立 `public/pwa-icon.svg`、`pwa-192x192.png`、`pwa-512x512.png`，更新 `index.html`、`vite.config.ts`、`scripts/verify.mjs`
+- [x] 將 7 個非首屏元件改為 `React.lazy` + `<Suspense>`，並將 `jszip`、`fflate`、`exifr` 改為動態 `import()`
+- [x] 新增 `imageProcessor.worker.ts`、`imageWorkerClient.ts` 與 `imageWorkerClient.test.ts`，整合至 `darkroom.ts` 與 `duplicateFinder.ts`
+- [x] 升版至 `1.1.0`、通過 `npm run check`（主 bundle < 500 kB）並建立 tag `v1.1.0`

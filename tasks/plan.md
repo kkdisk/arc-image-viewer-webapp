@@ -82,3 +82,9 @@
 1. [src/components/FullscreenSlideshow.tsx](../src/components/FullscreenSlideshow.tsx)：補上 `Ctrl/Meta/Alt` 組合鍵放行，避免幻燈片攔截瀏覽器原生快捷鍵。
 2. [src/components/NativeDialog.tsx](../src/components/NativeDialog.tsx)：對話框內通知容器補上 `role="region" aria-label="系統通知"`，與主畫面無障礙地標一致。
 3. 新增 [src/components/__tests__/uiRegressions.test.tsx](../src/components/__tests__/uiRegressions.test.tsx)（`// @vitest-environment jsdom` + `@testing-library/react`），涵蓋快捷鍵隔離、原生組合鍵、密碼視窗聚焦、`NativeDialog` 焦點歸還與通知層級、`GridGallery` 焦點外框與 `App` 快捷鍵視窗行為。
+
+## 八、P1 PWA 離線安裝、Code Splitting 與 Web Worker（v1.1.0）
+
+1. **PWA 離線安裝支援**：導入 `vite-plugin-pwa`，建立 `public/pwa-icon.svg`、`pwa-192x192.png`、`pwa-512x512.png`，更新 `index.html`、`vite.config.ts`（含 `scope: './'`、`start_url: './'` 與 Workbox WASM/資源預快取）與 `scripts/verify.mjs`。
+2. **Code Splitting**：於 `App.tsx` 與 `InspectorPanel.tsx` 將 `CompareViewer`、`DuplicateFinderModal`、`ExportModal`、`FullscreenSlideshow`、`SpreadViewer`、`GridGallery`、`DarkroomPanel` 改為 `React.lazy` + `<Suspense>`；將 `jszip`、`fflate`、`exifr` 改為按需動態 `import()`，降低首屏主 bundle 體積。
+3. **Web Worker 影像運算**：新增 [src/workers/imageProcessor.worker.ts](../src/workers/imageProcessor.worker.ts) 與 [src/utils/imageWorkerClient.ts](../src/utils/imageWorkerClient.ts)，將暗房渲染與查重 pHash 計算／聚類移入背景 Worker（支援 `OffscreenCanvas`、`AbortSignal` 與自動降級主執行緒），並新增 [src/utils/__tests__/imageWorkerClient.test.ts](../src/utils/__tests__/imageWorkerClient.test.ts)。

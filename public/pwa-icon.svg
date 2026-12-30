@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="映匣 ArcView">
+  <rect width="512" height="512" rx="108" fill="#0B0B0D" />
+  <rect x="34" y="34" width="444" height="444" rx="84" fill="none" stroke="#E5A93B" stroke-opacity="0.22" stroke-width="6" />
+  <g transform="translate(88, 108)">
+    <rect x="44" y="-12" width="288" height="236" rx="28" fill="#1C1C24" stroke="#E5A93B" stroke-opacity="0.45" stroke-width="10" />
+    <rect x="22" y="16" width="292" height="240" rx="28" fill="#15151B" stroke="#E5A93B" stroke-opacity="0.72" stroke-width="12" />
+    <rect x="0" y="44" width="336" height="252" rx="30" fill="#111116" stroke="#E5A93B" stroke-width="18" />
+    <circle cx="96" cy="126" r="28" fill="#E5A93B" />
+    <path d="M36 254 L132 162 L202 222 L248 178 L302 254 Z" fill="#E5A93B" fill-opacity="0.92" />
+  </g>
+</svg>

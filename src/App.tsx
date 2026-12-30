@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Archive,
   BookOpen,
@@ -22,17 +22,34 @@ import {
   X,
 } from 'lucide-react';
 import { ArchiveSidebar } from './components/ArchiveSidebar';
-import { CompareViewer } from './components/CompareViewer';
-import { DuplicateFinderModal } from './components/DuplicateFinderModal';
-import { ExportModal } from './components/ExportModal';
-import { FullscreenSlideshow } from './components/FullscreenSlideshow';
-import { GridGallery } from './components/GridGallery';
 import { InspectorPanel } from './components/InspectorPanel';
 import { PasswordModal, ShortcutsModal } from './components/Modals';
 import { DialogToastContext } from './components/NativeDialog';
 import { SingleViewer } from './components/SingleViewer';
-import { SpreadViewer } from './components/SpreadViewer';
 import { WelcomeDropzone } from './components/WelcomeDropzone';
+
+const CompareViewer = lazy(() =>
+  import('./components/CompareViewer').then((mod) => ({ default: mod.CompareViewer }))
+);
+const DuplicateFinderModal = lazy(() =>
+  import('./components/DuplicateFinderModal').then((mod) => ({
+    default: mod.DuplicateFinderModal,
+  }))
+);
+const ExportModal = lazy(() =>
+  import('./components/ExportModal').then((mod) => ({ default: mod.ExportModal }))
+);
+const FullscreenSlideshow = lazy(() =>
+  import('./components/FullscreenSlideshow').then((mod) => ({
+    default: mod.FullscreenSlideshow,
+  }))
+);
+const GridGallery = lazy(() =>
+  import('./components/GridGallery').then((mod) => ({ default: mod.GridGallery }))
+);
+const SpreadViewer = lazy(() =>
+  import('./components/SpreadViewer').then((mod) => ({ default: mod.SpreadViewer }))
+);
 import type {
   ArchiveImageEntry,
   ExifMetadata,
@@ -1696,43 +1713,67 @@ export default function App() {
                   onImageLoaded={handleImageLoaded}
                 />
               ) : viewMode === 'spread' ? (
-                <SpreadViewer
-                  images={filteredImages}
-                  currentIndex={currentIndex}
-                  cache={cache}
-                  rtl={prefs.rtl}
-                  coverOffset={prefs.coverOffset}
-                  samplingMode={prefs.samplingMode}
-                  onToggleRtl={() => setPrefs((p) => ({ ...p, rtl: !p.rtl }))}
-                  onToggleCoverOffset={() => setPrefs((p) => ({ ...p, coverOffset: !p.coverOffset }))}
-                  onChangeIndex={selectImageByIndex}
-                  onStartSlideshow={() => setSlideshowOpen(true)}
-                  onImageLoaded={handleImageLoaded}
-                />
+                <Suspense
+                  fallback={
+                    <div className="flex h-full items-center justify-center text-xs text-[#71717A] dark:text-[#8E8E98]">
+                      載入雙頁檢視中…
+                    </div>
+                  }
+                >
+                  <SpreadViewer
+                    images={filteredImages}
+                    currentIndex={currentIndex}
+                    cache={cache}
+                    rtl={prefs.rtl}
+                    coverOffset={prefs.coverOffset}
+                    samplingMode={prefs.samplingMode}
+                    onToggleRtl={() => setPrefs((p) => ({ ...p, rtl: !p.rtl }))}
+                    onToggleCoverOffset={() => setPrefs((p) => ({ ...p, coverOffset: !p.coverOffset }))}
+                    onChangeIndex={selectImageByIndex}
+                    onStartSlideshow={() => setSlideshowOpen(true)}
+                    onImageLoaded={handleImageLoaded}
+                  />
+                </Suspense>
               ) : viewMode === 'compare' ? (
-                <CompareViewer
-                  images={filteredImages}
-                  primaryIndex={currentIndex}
-                  cache={cache}
-                  starredSet={starredSet}
-                  samplingMode={prefs.samplingMode}
-                  onToggleStar={handleToggleStar}
-                  onChangePrimaryIndex={selectImageByIndex}
-                />
+                <Suspense
+                  fallback={
+                    <div className="flex h-full items-center justify-center text-xs text-[#71717A] dark:text-[#8E8E98]">
+                      載入雙圖比對模式中…
+                    </div>
+                  }
+                >
+                  <CompareViewer
+                    images={filteredImages}
+                    primaryIndex={currentIndex}
+                    cache={cache}
+                    starredSet={starredSet}
+                    samplingMode={prefs.samplingMode}
+                    onToggleStar={handleToggleStar}
+                    onChangePrimaryIndex={selectImageByIndex}
+                  />
+                </Suspense>
               ) : (
-                <GridGallery
-                  images={filteredImages}
-                  selectedId={currentEntry?.id ?? null}
-                  starredSet={starredSet}
-                  density={prefs.gridDensity}
-                  cache={cache}
-                  onSelectAndOpen={(entry) => {
-                    selectImageById(entry.id);
-                    setViewMode('single');
-                  }}
-                  onToggleStar={handleToggleStar}
-                  onDownloadImage={(entry) => void handleDownloadImage(entry)}
-                />
+                <Suspense
+                  fallback={
+                    <div className="flex h-full items-center justify-center text-xs text-[#71717A] dark:text-[#8E8E98]">
+                      載入網格總覽中…
+                    </div>
+                  }
+                >
+                  <GridGallery
+                    images={filteredImages}
+                    selectedId={currentEntry?.id ?? null}
+                    starredSet={starredSet}
+                    density={prefs.gridDensity}
+                    cache={cache}
+                    onSelectAndOpen={(entry) => {
+                      selectImageById(entry.id);
+                      setViewMode('single');
+                    }}
+                    onToggleStar={handleToggleStar}
+                    onDownloadImage={(entry) => void handleDownloadImage(entry)}
+                  />
+                </Suspense>
               )}
             </section>
 
@@ -1803,50 +1844,56 @@ export default function App() {
 
       {/* Fullscreen Crossfade Slideshow Overlay */}
       {slideshowOpen && activeArchive && filteredImages.length > 0 && (
-        <FullscreenSlideshow
-          images={filteredImages}
-          startIndex={currentIndex}
-          archiveName={activeArchive.name}
-          cache={cache}
-          settings={prefs.slideshow}
-          samplingMode={prefs.samplingMode}
-          onUpdateSettings={(next) => setPrefs((p) => ({ ...p, slideshow: next }))}
-          onIndexChange={selectImageByIndex}
-          onClose={() => setSlideshowOpen(false)}
-        />
+        <Suspense fallback={null}>
+          <FullscreenSlideshow
+            images={filteredImages}
+            startIndex={currentIndex}
+            archiveName={activeArchive.name}
+            cache={cache}
+            settings={prefs.slideshow}
+            samplingMode={prefs.samplingMode}
+            onUpdateSettings={(next) => setPrefs((p) => ({ ...p, slideshow: next }))}
+            onIndexChange={selectImageByIndex}
+            onClose={() => setSlideshowOpen(false)}
+          />
+        </Suspense>
       )}
 
       <DialogToastContext.Provider value={toastNode}>
         {/* Export Copy Modal */}
         {showExportModal && currentEntry && (
-          <ExportModal
-            entry={currentEntry}
-            dimensions={currentDims}
-            darkroomState={hasCurrentDarkroomEdits ? currentDarkroomState : null}
-            onExported={(filename, sizeBytes) => {
-              showToast(`已匯出副本：${filename}（${formatBytes(sizeBytes)}）`);
-            }}
-            onClose={() => setShowExportModal(false)}
-          />
+          <Suspense fallback={null}>
+            <ExportModal
+              entry={currentEntry}
+              dimensions={currentDims}
+              darkroomState={hasCurrentDarkroomEdits ? currentDarkroomState : null}
+              onExported={(filename, sizeBytes) => {
+                showToast(`已匯出副本：${filename}（${formatBytes(sizeBytes)}）`);
+              }}
+              onClose={() => setShowExportModal(false)}
+            />
+          </Suspense>
         )}
 
         {/* Duplicate / Similar Image Finder Modal */}
         {showDuplicateModal && activeArchive && (
-          <DuplicateFinderModal
-            archive={activeArchive}
-            cache={cache}
-            onLocateImage={(entry) => {
-              setSelectedFolder('');
-              setSearchQuery('');
-              setDateFilter('');
-              setOnlyStarred(false);
-              selectImageById(entry.id);
-              setViewMode('single');
-            }}
-            onAddKeptToStarred={handleAddKeptToStarred}
-            onToast={showToast}
-            onClose={() => setShowDuplicateModal(false)}
-          />
+          <Suspense fallback={null}>
+            <DuplicateFinderModal
+              archive={activeArchive}
+              cache={cache}
+              onLocateImage={(entry) => {
+                setSelectedFolder('');
+                setSearchQuery('');
+                setDateFilter('');
+                setOnlyStarred(false);
+                selectImageById(entry.id);
+                setViewMode('single');
+              }}
+              onAddKeptToStarred={handleAddKeptToStarred}
+              onToast={showToast}
+              onClose={() => setShowDuplicateModal(false)}
+            />
+          </Suspense>
         )}
 
         {/* Password Prompt for Encrypted RAR/CBR */}

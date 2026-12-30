@@ -16,6 +16,12 @@ export const PasswordModal: React.FC<PasswordModalProps> = ({
   onCancel,
 }) => {
   const [password, setPassword] = useState('');
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  // React 的 autoFocus 會早於 showModal() 執行而失效，故於對話框開啟後再聚焦
+  useEffect(() => {
+    inputRef.current?.focus();
+  }, []);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -61,7 +67,7 @@ export const PasswordModal: React.FC<PasswordModalProps> = ({
             <input
               id="archive-password-input"
               type="password"
-              autoFocus
+              ref={inputRef}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="請輸入解壓密碼"

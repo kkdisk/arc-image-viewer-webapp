@@ -721,7 +721,8 @@ export function applyDarkroomToRgba(
 async function applyClarityInPlaceAsync(
   data: Uint8ClampedArray,
   width: number,
-  height: number
+  height: number,
+  signal?: AbortSignal
 ): Promise<void> {
   if (width < 3 || height < 3) return;
   const src = new Uint8ClampedArray(data);
@@ -764,6 +765,7 @@ async function applyClarityInPlaceAsync(
 
     if (performance.now() >= deadline) {
       await yieldToMain();
+      signal?.throwIfAborted();
       deadline = performance.now() + LONG_TASK_BUDGET_MS;
     }
   }
@@ -772,18 +774,21 @@ async function applyClarityInPlaceAsync(
 /**
  * 非同步版暗房像素管線：依 50ms 預算定期交還主執行緒以避免阻塞使用者互動（INP），
  * 輸出結果與同步版 `applyDarkroomToRgba` 逐位元組完全一致。
+ * 傳入 `signal` 時，中止後會於下一次交還主執行緒後拋出 AbortError。
  */
 export async function applyDarkroomToRgbaAsync(
   rgba: Uint8ClampedArray,
   width: number,
   height: number,
-  state: DarkroomState
+  state: DarkroomState,
+  signal?: AbortSignal
 ): Promise<Uint8ClampedArray> {
+  signal?.throwIfAborted();
   const out = new Uint8ClampedArray(rgba);
   if (isColorIdentity(state)) return out;
 
   if (state.quickFix.clarity) {
-    await applyClarityInPlaceAsync(out, width, height);
+    await applyClarityInPlaceAsync(out, width, height, signal);
   }
 
   const useAutoContrast = state.quickFix.autoEnhance || state.quickFix.autoContrast;
@@ -895,6 +900,7 @@ export async function applyDarkroomToRgbaAsync(
 
     if ((i & ((chunkPixels << 2) - 1)) === 0 && i > 0 && performance.now() >= deadline) {
       await yieldToMain();
+      signal?.throwIfAborted();
       deadline = performance.now() + LONG_TASK_BUDGET_MS;
     }
   }
@@ -1090,10 +1096,14 @@ export async function renderDarkroomBlob(
     backgroundColor?: string;
     targetWidth?: number;
     targetHeight?: number;
+    signal?: AbortSignal;
   }
 ): Promise<{ blob: Blob; width: number; height: number }> {
+  const signal = options?.signal;
+  signal?.throwIfAborted();
   const bitmap = await createImageBitmap(sourceBlob);
   try {
+    signal?.throwIfAborted();
     const crop = state.crop;
     const sx = crop ? Math.max(0, Math.round(crop.x * bitmap.width)) : 0;
     const sy = crop ? Math.max(0, Math.round(crop.y * bitmap.height)) : 0;
@@ -1131,7 +1141,7 @@ export async function renderDarkroomBlob(
 
     if (!isColorIdentity(state)) {
       const imageData = ctx.getImageData(0, 0, outW, outH);
-      const adjusted = await applyDarkroomToRgbaAsync(imageData.data, outW, outH, state);
+      const adjusted = await applyDarkroomToRgbaAsync(imageData.data, outW, outH, state, signal);
       imageData.data.set(adjusted);
       ctx.putImageData(imageData, 0, 0);
     }

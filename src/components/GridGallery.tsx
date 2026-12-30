@@ -74,7 +74,7 @@ const GridCard: React.FC<GridCardProps> = ({
       <button
         type="button"
         onClick={() => onSelectAndOpen(entry)}
-        className="flex w-full flex-col text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[#E5A93B]"
+        className="flex w-full flex-col text-left cursor-pointer focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#E5A93B]"
       >
         {/* Thumbnail Surface */}
         <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#ECECE8] dark:bg-[#0D0D10]">

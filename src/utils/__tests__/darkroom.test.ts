@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   applyDarkroomToRgba,
   applyDarkroomToRgbaAsync,
@@ -161,5 +161,28 @@ describe('darkroom 暗房調色與曲線引擎', () => {
     const syncOut = applyDarkroomToRgba(rgba, 4, 4, state);
     const asyncOut = await applyDarkroomToRgbaAsync(rgba, 4, 4, state);
     expect(Array.from(asyncOut)).toEqual(Array.from(syncOut));
+  });
+
+  it('applyDarkroomToRgbaAsync 於處理途中中止時停止運算並拋出 AbortError', async () => {
+    // 每次讀取時鐘皆前進 100ms，使管線於每個檢查點都交還主執行緒
+    let now = 0;
+    const clock = vi.spyOn(performance, 'now').mockImplementation(() => (now += 100));
+    try {
+      for (const clarity of [true, false]) {
+        const controller = new AbortController();
+        const state = {
+          ...createDefaultDarkroomState(),
+          temperature: 15,
+          quickFix: { autoEnhance: false, autoContrast: false, autoWhiteBalance: false, clarity },
+        };
+        const task = applyDarkroomToRgbaAsync(
+          new Uint8ClampedArray(256 * 256 * 4).fill(128), 256, 256, state, controller.signal
+        );
+        controller.abort();
+        await expect(task).rejects.toMatchObject({ name: 'AbortError' });
+      }
+    } finally {
+      clock.mockRestore();
+    }
   });
 });

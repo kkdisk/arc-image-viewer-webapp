@@ -222,6 +222,8 @@ export const SingleViewer: React.FC<SingleViewerProps> = ({
     const onKeyDown = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement | null)?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      // 保留 Ctrl+R、Ctrl+0、Ctrl++ 等瀏覽器原生組合鍵
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.key === '+' || e.key === '=') {
         e.preventDefault();
         zoomBy(1.25);

@@ -1,4 +1,10 @@
-import React, { useEffect, useRef } from 'react';
+import React, { createContext, useContext, useLayoutEffect, useRef } from 'react';
+
+/**
+ * 目前的通知內容。Modal 開啟時對話框以外的內容皆為 `inert` 且位於背景之下，
+ * 因此通知必須渲染在 `<dialog>` 內部才看得見、點得到並可被輔助科技讀取。
+ */
+export const DialogToastContext = createContext<React.ReactNode>(null);
 
 interface NativeDialogProps {
   labelledBy: string;
@@ -21,13 +27,15 @@ export const NativeDialog: React.FC<NativeDialogProps> = ({
   children,
   className = '',
 }) => {
+  const toast = useContext(DialogToastContext);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const onCloseRef = useRef(onClose);
   const dismissibleRef = useRef(dismissible);
   onCloseRef.current = onClose;
   dismissibleRef.current = dismissible;
 
-  useEffect(() => {
+  // 必須使用 layout effect：其清理函式於節點移出 DOM 前執行，close() 才能將焦點歸還給開啟者
+  useLayoutEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
 
@@ -55,6 +63,8 @@ export const NativeDialog: React.FC<NativeDialogProps> = ({
     ) {
       let pressedOutside = false;
       const isOutside = (e: PointerEvent): boolean => {
+        // 對話框內的通知可能顯示在對話框邊界之外，不視為點擊背景
+        if (e.target !== dialog) return false;
         const r = dialog.getBoundingClientRect();
         return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
       };
@@ -93,6 +103,7 @@ export const NativeDialog: React.FC<NativeDialogProps> = ({
       className={`m-auto max-h-[calc(100vh-2rem)] max-w-[calc(100vw-2rem)] overflow-visible bg-transparent p-0 text-inherit backdrop:bg-black/65 backdrop:backdrop-blur-xs ${className}`}
     >
       {children}
+      <div className="pointer-events-none fixed bottom-16 left-1/2 z-50 -translate-x-1/2">{toast}</div>
     </dialog>
   );
 };

@@ -29,6 +29,7 @@ import { FullscreenSlideshow } from './components/FullscreenSlideshow';
 import { GridGallery } from './components/GridGallery';
 import { InspectorPanel } from './components/InspectorPanel';
 import { PasswordModal, ShortcutsModal } from './components/Modals';
+import { DialogToastContext } from './components/NativeDialog';
 import { SingleViewer } from './components/SingleViewer';
 import { SpreadViewer } from './components/SpreadViewer';
 import { WelcomeDropzone } from './components/WelcomeDropzone';
@@ -351,7 +352,8 @@ export default function App() {
       return;
     }
 
-    let cancelled = false;
+    const controller = new AbortController();
+    const { signal } = controller;
     setIsRenderingDarkroom(true);
     const timer = window.setTimeout(() => {
       currentEntry
@@ -361,10 +363,11 @@ export default function App() {
             maxEdge: 1400,
             format: 'image/jpeg',
             quality: 0.92,
+            signal,
           })
         )
         .then(({ blob }) => {
-          if (cancelled) return;
+          if (signal.aborted) return;
           const nextUrl = URL.createObjectURL(blob);
           if (darkroomPreviewUrlRef.current) {
             URL.revokeObjectURL(darkroomPreviewUrlRef.current);
@@ -374,12 +377,12 @@ export default function App() {
           setIsRenderingDarkroom(false);
         })
         .catch(() => {
-          if (!cancelled) setIsRenderingDarkroom(false);
+          if (!signal.aborted) setIsRenderingDarkroom(false);
         });
     }, 120);
 
     return () => {
-      cancelled = true;
+      controller.abort();
       window.clearTimeout(timer);
     };
   }, [currentEntry, currentDarkroomState, hasCurrentDarkroomEdits]);
@@ -898,6 +901,8 @@ export default function App() {
         setShowDatePopover(false);
         return;
       }
+      // 快捷鍵說明視窗開啟時僅保留上方的 ? 與 Esc
+      if (showShortcuts) return;
       if (!activeArchive || filteredImages.length === 0) return;
 
       // 暗房復原／重做快捷鍵（Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y）
@@ -931,6 +936,9 @@ export default function App() {
         }
         return;
       }
+
+      // 其餘皆為單鍵快捷鍵：保留 Ctrl+V 貼上、Ctrl+S、Alt+← 等瀏覽器原生組合鍵
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
 
       if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
         e.preventDefault();
@@ -991,6 +999,7 @@ export default function App() {
     passwordPrompt,
     showExportModal,
     showDuplicateModal,
+    showShortcuts,
     inspectorTab,
     activeArchive,
     filteredImages.length,
@@ -1037,6 +1046,44 @@ export default function App() {
 
   const openArchivePicker = () => archiveInputRef.current?.click();
   const openFolderPicker = () => folderInputRef.current?.click();
+
+  // 對話框開啟時通知改由 NativeDialog 渲染於對話框內
+  const isDialogOpen =
+    (showExportModal && !!currentEntry) ||
+    (showDuplicateModal && !!activeArchive) ||
+    !!passwordPrompt ||
+    showShortcuts;
+
+  // 通知隨對話框開關搬移容器時不會觸發 mouseleave／blur，需主動解除暫停以免永不自動關閉
+  useEffect(() => {
+    setToastPaused(false);
+  }, [isDialogOpen]);
+
+  const toastNode = toast ? (
+    <div
+      role={toast.isError ? 'alert' : 'status'}
+      aria-live={toast.isError ? 'assertive' : 'polite'}
+      onMouseEnter={() => setToastPaused(true)}
+      onMouseLeave={() => setToastPaused(false)}
+      onFocus={() => setToastPaused(true)}
+      onBlur={() => setToastPaused(false)}
+      className={`pointer-events-auto flex max-w-[min(90vw,30rem)] items-center gap-2.5 rounded-lg border px-4 py-2 text-xs font-medium shadow-xl backdrop-blur-md ${
+        toast.isError
+          ? 'border-red-500/40 bg-red-950/95 text-red-100'
+          : 'border-white/15 bg-[#16161C]/95 text-[#F4F4F6]'
+      }`}
+    >
+      <span>{toast.message}</span>
+      <button
+        type="button"
+        onClick={() => setToast(null)}
+        aria-label="關閉通知"
+        className="flex h-5 w-5 shrink-0 items-center justify-center rounded hover:bg-white/15 focus-visible:outline-2 focus-visible:outline-[#E5A93B] cursor-pointer"
+      >
+        <X className="h-3 w-3" aria-hidden="true" />
+      </button>
+    </div>
+  ) : null;
 
   return (
     <div
@@ -1769,54 +1816,56 @@ export default function App() {
         />
       )}
 
-      {/* Export Copy Modal */}
-      {showExportModal && currentEntry && (
-        <ExportModal
-          entry={currentEntry}
-          dimensions={currentDims}
-          darkroomState={hasCurrentDarkroomEdits ? currentDarkroomState : null}
-          onExported={(filename, sizeBytes) => {
-            showToast(`已匯出副本：${filename}（${formatBytes(sizeBytes)}）`);
-          }}
-          onClose={() => setShowExportModal(false)}
-        />
-      )}
+      <DialogToastContext.Provider value={toastNode}>
+        {/* Export Copy Modal */}
+        {showExportModal && currentEntry && (
+          <ExportModal
+            entry={currentEntry}
+            dimensions={currentDims}
+            darkroomState={hasCurrentDarkroomEdits ? currentDarkroomState : null}
+            onExported={(filename, sizeBytes) => {
+              showToast(`已匯出副本：${filename}（${formatBytes(sizeBytes)}）`);
+            }}
+            onClose={() => setShowExportModal(false)}
+          />
+        )}
 
-      {/* Duplicate / Similar Image Finder Modal */}
-      {showDuplicateModal && activeArchive && (
-        <DuplicateFinderModal
-          archive={activeArchive}
-          cache={cache}
-          onLocateImage={(entry) => {
-            setSelectedFolder('');
-            setSearchQuery('');
-            setDateFilter('');
-            setOnlyStarred(false);
-            selectImageById(entry.id);
-            setViewMode('single');
-          }}
-          onAddKeptToStarred={handleAddKeptToStarred}
-          onToast={showToast}
-          onClose={() => setShowDuplicateModal(false)}
-        />
-      )}
+        {/* Duplicate / Similar Image Finder Modal */}
+        {showDuplicateModal && activeArchive && (
+          <DuplicateFinderModal
+            archive={activeArchive}
+            cache={cache}
+            onLocateImage={(entry) => {
+              setSelectedFolder('');
+              setSearchQuery('');
+              setDateFilter('');
+              setOnlyStarred(false);
+              selectImageById(entry.id);
+              setViewMode('single');
+            }}
+            onAddKeptToStarred={handleAddKeptToStarred}
+            onToast={showToast}
+            onClose={() => setShowDuplicateModal(false)}
+          />
+        )}
 
-      {/* Password Prompt for Encrypted RAR/CBR */}
-      {passwordPrompt && (
-        <PasswordModal
-          filename={passwordPrompt.file.name}
-          isWrongPassword={passwordPrompt.isWrongPassword}
-          onSubmit={(pw) => {
-            const target = passwordPrompt;
-            setPasswordPrompt(null);
-            void handleFilesIngest([target.file], pw, target.parentArchiveName);
-          }}
-          onCancel={() => setPasswordPrompt(null)}
-        />
-      )}
+        {/* Password Prompt for Encrypted RAR/CBR */}
+        {passwordPrompt && (
+          <PasswordModal
+            filename={passwordPrompt.file.name}
+            isWrongPassword={passwordPrompt.isWrongPassword}
+            onSubmit={(pw) => {
+              const target = passwordPrompt;
+              setPasswordPrompt(null);
+              void handleFilesIngest([target.file], pw, target.parentArchiveName);
+            }}
+            onCancel={() => setPasswordPrompt(null)}
+          />
+        )}
 
-      {/* Keyboard Shortcuts Modal */}
-      {showShortcuts && <ShortcutsModal onClose={() => setShowShortcuts(false)} />}
+        {/* Keyboard Shortcuts Modal */}
+        {showShortcuts && <ShortcutsModal onClose={() => setShowShortcuts(false)} />}
+      </DialogToastContext.Provider>
 
       {/* Accessible Live-Region Toast Notification Container */}
       <div
@@ -1824,31 +1873,7 @@ export default function App() {
         aria-label="系統通知"
         className="pointer-events-none fixed bottom-16 left-1/2 z-50 -translate-x-1/2"
       >
-        {toast && (
-          <div
-            role={toast.isError ? 'alert' : 'status'}
-            aria-live={toast.isError ? 'assertive' : 'polite'}
-            onMouseEnter={() => setToastPaused(true)}
-            onMouseLeave={() => setToastPaused(false)}
-            onFocus={() => setToastPaused(true)}
-            onBlur={() => setToastPaused(false)}
-            className={`pointer-events-auto flex max-w-[min(90vw,30rem)] items-center gap-2.5 rounded-lg border px-4 py-2 text-xs font-medium shadow-xl backdrop-blur-md ${
-              toast.isError
-                ? 'border-red-500/40 bg-red-950/95 text-red-100'
-                : 'border-white/15 bg-[#16161C]/95 text-[#F4F4F6]'
-            }`}
-          >
-            <span>{toast.message}</span>
-            <button
-              type="button"
-              onClick={() => setToast(null)}
-              aria-label="關閉通知"
-              className="flex h-5 w-5 shrink-0 items-center justify-center rounded hover:bg-white/15 focus-visible:outline-2 focus-visible:outline-[#E5A93B] cursor-pointer"
-            >
-              <X className="h-3 w-3" aria-hidden="true" />
-            </button>
-          </div>
-        )}
+        {!isDialogOpen && toastNode}
       </div>
     </div>
   );

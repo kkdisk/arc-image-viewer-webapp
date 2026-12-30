@@ -1,0 +1,25 @@
+# 待辦清單（第一階段與第二階段移植）
+
+## 步驟 0：計畫與相依套件
+- [x] 建立 `tasks/plan.md` 與 `tasks/todo.md`
+- [x] 安裝 `@tanstack/react-virtual`、`exifr`、`7z-wasm` 並確認 `7z-wasm` 資產與型別
+
+## 第一階段：看圖手感與大圖包效能
+- [x] 擴充 `src/types/archive.ts`（`ZoomSamplingMode`、`ArchiveFormat`、`ViewMode`、`SortKey`、`ExifMetadata`）
+- [x] 實作 `src/utils/magnifier.ts` 與 `src/components/MagnifierOverlay.tsx`
+- [x] 實作 `src/utils/sampling.ts` 並整合進 `SingleViewer`、`SpreadViewer`、`FullscreenSlideshow`
+- [x] `SingleViewer` 加入可輸入縮放百分比、取樣模式切換與放大鏡開關
+- [x] `ArchiveSidebar` 與 `GridGallery` 導入 `@tanstack/react-virtual` 虛擬滾動
+- [x] `App.tsx` 與 `Modals.tsx` 補強快捷鍵（`Home`/`End`、`C`、`Ctrl+C`、`Ctrl+Shift+C`）與剪貼簿 `paste` 貼圖
+
+## 第二階段：EXIF 日期篩選、雙圖比對、匯出副本與 7z 支援
+- [x] 實作 `src/utils/exif.ts`，整合背景 EXIF 索引、日期篩選面板與日期排序
+- [x] `InspectorPanel` 呈現 EXIF 拍攝資訊與「匯出副本」按鈕
+- [x] 實作 `src/utils/compare.ts` 與 `src/components/CompareViewer.tsx`（並排同步＋滑桿捲簾＋外部參考圖）
+- [x] 實作 `src/utils/imageExport.ts` 與 `src/components/ExportModal.tsx`（PNG/JPEG/WebP、品質、改尺寸、底色）
+- [x] `src/utils/archiveParser.ts` 新增 `7z` / `cb7` 解析與密碼處理，並同步更新介面文案與 `accept` 清單
+
+## 第三步：測試與自動化檢查機制
+- [x] 新增 `magnifier`、`sampling`、`exif`、`compare`、`imageExport` 單元測試並擴充 `archiveParser` 測試
+- [x] 建立 `scripts/verify.mjs` 並於 `package.json` 新增 `verify` 與 `check` 指令
+- [x] 執行 `npm run check`（`lint` + `test` + `build` + `verify`）全部通過

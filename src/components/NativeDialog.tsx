@@ -103,7 +103,13 @@ export const NativeDialog: React.FC<NativeDialogProps> = ({
       className={`m-auto max-h-[calc(100vh-2rem)] max-w-[calc(100vw-2rem)] overflow-visible bg-transparent p-0 text-inherit backdrop:bg-black/65 backdrop:backdrop-blur-xs ${className}`}
     >
       {children}
-      <div className="pointer-events-none fixed bottom-16 left-1/2 z-50 -translate-x-1/2">{toast}</div>
+      <div
+        role="region"
+        aria-label="系統通知"
+        className="pointer-events-none fixed bottom-16 left-1/2 z-50 -translate-x-1/2"
+      >
+        {toast}
+      </div>
     </dialog>
   );
 };

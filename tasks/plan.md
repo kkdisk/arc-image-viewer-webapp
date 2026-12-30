@@ -76,3 +76,9 @@
 1. **第 1 批（快速修補）**：`index.html` 加入 `<meta name="color-scheme">`，`src/index.css` 補齊 `color-scheme`、`accent-color`、標準 `scrollbar-width`/`scrollbar-color`（含 `@supports not` 舊版備援）、`dialog:modal` 滾動隔離與 `.visually-hidden`；`SingleViewer` 縮放輸入框補上 IME 安全 `Enter` 判斷；`tsconfig.json` 升級至 `ES2023` 並改用 `.toSorted()`；動態更新 `document.title`。
 2. **第 2 批（無障礙與原生疊層）**：新增 [src/components/NativeDialog.tsx](../src/components/NativeDialog.tsx)（原生 `<dialog>` + `showModal()` + `closedby` 與 pointerdown/up 備援），全面升級 `PasswordModal`、`ShortcutsModal`、`ExportModal`、`DuplicateFinderModal`；Toast 改用 `role="region"` + `role="status"`/`role="alert"` 並提供手動關閉與懸停/聚焦暫停；補齊 `<search>`、`aria-label`、`aria-pressed`、`aria-expanded`、`role="tablist"`、`role="img"`，修復 `GridGallery` 巢狀互動元素並優化 `WelcomeDropzone` 主預覽圖 LCP 屬性。
 3. **第 3 批（INP 長任務切分）**：新增 [src/utils/scheduler.ts](../src/utils/scheduler.ts)（`scheduler.yield()` + `setTimeout` 降級），於 `darkroom.ts` 與 `duplicateFinder.ts` 新增依 50ms 預算讓出主執行緒的非同步版本並補齊一致性測試。
+
+## 七、P0 收尾修正與 UI 回歸測試（v1.0.1）
+
+1. [src/components/FullscreenSlideshow.tsx](../src/components/FullscreenSlideshow.tsx)：補上 `Ctrl/Meta/Alt` 組合鍵放行，避免幻燈片攔截瀏覽器原生快捷鍵。
+2. [src/components/NativeDialog.tsx](../src/components/NativeDialog.tsx)：對話框內通知容器補上 `role="region" aria-label="系統通知"`，與主畫面無障礙地標一致。
+3. 新增 [src/components/__tests__/uiRegressions.test.tsx](../src/components/__tests__/uiRegressions.test.tsx)（`// @vitest-environment jsdom` + `@testing-library/react`），涵蓋快捷鍵隔離、原生組合鍵、密碼視窗聚焦、`NativeDialog` 焦點歸還與通知層級、`GridGallery` 焦點外框與 `App` 快捷鍵視窗行為。

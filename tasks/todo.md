@@ -38,3 +38,9 @@
 - [x] 第 2 批：新增 `NativeDialog.tsx` 升級 4 個彈窗、無障礙 Live Region Toast、補齊 `<search>` / ARIA 語意與修復 `GridGallery` 巢狀按鈕
 - [x] 第 3 批：新增 `scheduler.ts`，實作 `applyDarkroomToRgbaAsync` 與 `clusterByPHashAsync` 長任務切分
 - [x] 補齊 `scheduler`、`darkroom` async 與 `duplicateFinder` async 測試並通過 `npm run check` 與 `legacy-scan`
+
+## P0：收尾修正與 UI 回歸測試（v1.0.1）
+- [x] `FullscreenSlideshow.tsx` 補上 `Ctrl/Meta/Alt` 組合鍵放行
+- [x] `NativeDialog.tsx` 通知容器補上 `role="region" aria-label="系統通知"`
+- [x] 安裝 `@testing-library/react` 與 `jsdom` 並新增 `src/components/__tests__/uiRegressions.test.tsx`（7 項 UI 回歸測試）
+- [x] 升版至 `1.0.1`、通過 `npm run check` 並建立 tag `v1.0.1`

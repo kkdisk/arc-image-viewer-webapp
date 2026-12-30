@@ -257,6 +257,8 @@ export const FullscreenSlideshow: React.FC<FullscreenSlideshowProps> = ({
   // Keyboard controls inside slideshow
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      // 保留瀏覽器原生組合鍵（如 Ctrl+A / Ctrl+D / Alt+←）
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.key === 'Escape') {
         e.preventDefault();
         onClose();
